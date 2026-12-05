@@ -27,10 +27,13 @@ O blog era uma página só, com âncoras. A página inicial leva cada âncora an
 
 A página inicial mantém os blocos `<script id="dados-codice">` e `<script id="dados-diario">`: o **Códice Vivo do Realmetaverso** lê os dois ao vivo (Mesa das Mensagens). Não remover.
 
+🪶 **Resumo leve para a Mesa:** o gerador também publica `mesa.json` (cerca de 12 KB), só com as folhas, sem as vozes, e as 12 linhas mais novas do diário. A Mesa lê esse arquivo primeiro e só cai para a página inicial se ele faltar.
+
 ## 📲 Instalar como app
 - **Android / Chrome / Edge:** botão "📲 Instalar o app" no rodapé (ou menu ⋮ → Instalar app).
 - **iPhone / iPad:** abrir no Safari → Compartilhar → **Adicionar à Tela de Início**.
 - Depois da primeira abertura, o site inteiro fica guardado e abre **sem internet** (os PDFs ficam guardados depois de abertos uma vez).
+- Sem internet, um PDF que nunca foi aberto mostra um aviso próprio; a cópia do blog nunca é trocada por um PDF.
 
 ## 🗂️ O que tem nesta pasta
 | Arquivo | Para quê |
@@ -40,6 +43,7 @@ A página inicial mantém os blocos `<script id="dados-codice">` e `<script id="
 | `assets/og.jpg` | imagem que aparece quando um link do site é compartilhado |
 | `pdfs/`, `img/` | os PDFs do dia e os cards dos estudos |
 | `manifest.webmanifest`, `sw.js`, `icons/` | o app (PWA): instalação, ícones e modo sem internet |
+| `mesa.json` | resumo leve (folhas e diário) que a Mesa das Mensagens do Códice Vivo lê (gerado) |
 | `tools/gerar_site.py` | gera o site inteiro a partir do HTML do blog original |
 | `tools/site.js`, `tools/extra.css` | fonte do comportamento e do estilo próprios do site |
 | `tools/og.py` | gera `assets/og.jpg` (só quando o visual mudar) |
