@@ -12,7 +12,8 @@ Uso:  python3 tools/gerar_site.py <html_do_artifact> [pasta_do_site]
   neurodiversos, realmetaverso, manifesto, casas, perguntas, universo 360X, busca, sitemap.xml, feed.xml,
   manifest.webmanifest e sw.js (a versão do cache muda sozinha a cada geração).
 - A página inicial mantém os blocos <script id="dados-codice"> e <script id="dados-diario">: o Códice Vivo do
-  Realmetaverso lê os dois ao vivo (Mesa das Mensagens). As âncoras antigas (#diario, #realmetaverso, #f12…)
+  Realmetaverso lê os dois ao vivo (Mesa das Mensagens), mas antes tenta mesa.json, um resumo leve só com as
+  folhas e as últimas linhas do diário (cerca de 10% do peso da página inicial). As âncoras antigas (#diario, #realmetaverso, #f12…)
   continuam valendo: a página inicial leva cada uma para a página nova.
 - O domínio aldenirfilho.github.io é compartilhado por todos os sites: o service worker só apaga caches "mqi-*".
 
@@ -31,8 +32,10 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 # pastas e arquivos que este gerador cria (e pode apagar antes de gerar de novo). Nunca: pdfs/, icons/, tools/.
 PASTAS_GERADAS = ["codice", "estudos", "diario", "biblioteca", "ancoras", "neurodiversos", "realmetaverso",
                   "manifesto", "casas", "perguntas", "universo", "busca", "img"]
-ARQUIVOS_GERADOS = ["index.html", "sw.js", "manifest.webmanifest", "sitemap.xml", "feed.xml",
+ARQUIVOS_GERADOS = ["index.html", "sw.js", "manifest.webmanifest", "sitemap.xml", "feed.xml", "mesa.json",
                     "assets/site.css", "assets/site.js", "assets/busca.json"]
+
+MESA_DIARIO = 12        # linhas do diário no mesa.json (a Mesa mostra as 5 mais novas)
 
 PILARES = {
     "ideia": ("💡", "A ideia"), "mensagem": ("📜", "A mensagem"), "projecao": ("📡", "A projeção"),
@@ -767,8 +770,19 @@ class Site:
         self.gravar("assets/site.css", css)
         self.gravar("assets/site.js", js)
 
+    def mesa(self):
+        """mesa.json: o resumo leve que o Códice Vivo do Realmetaverso lê primeiro (Mesa das Mensagens).
+        Só as folhas (sem as vozes) e as linhas mais novas do diário, na ordem em que o blog as escreveu."""
+        campos = ("n", "data", "pilar", "emoji", "titulo", "gancho", "acao", "ancora")
+        folhas = [{k: e[k] for k in campos if k in e} for e in self.codice]
+        novas = {id(x) for x in self.diario_ord[:MESA_DIARIO]}
+        diario = [{k: x[k] for k in ("d", "ref", "tema", "ancora") if k in x} for x in self.diario if id(x) in novas]
+        resumo = {"v": 1, "gerado": self.hoje, "fonte": SITE, "folhas": folhas, "diario": diario}
+        self.gravar("mesa.json", json.dumps(resumo, ensure_ascii=False, separators=(",", ":")) + "\n")
+
     def finais(self):
         self.gravar("assets/busca.json", json.dumps(self.busca, ensure_ascii=False, separators=(",", ":")))
+        self.mesa()
         # mapa do site
         linhas = "".join(f"  <url><loc>{esc(SITE + c)}</loc><lastmod>{d}</lastmod></url>\n" for c, _, _, d in self.paginas)
         self.gravar("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + linhas + "</urlset>\n")
@@ -828,7 +842,10 @@ class Site:
         return not faltam and tem_og
 
 
-SW = """/* Service worker · Mensagens que Importam (site) · __AUTOR__ */
+SW = """/* Service worker · Mensagens que Importam (site) · __AUTOR__
+   - páginas: rede primeiro; sem internet, a cópia guardada daquela página;
+   - PDFs: guardados por inteiro quando abertos; sem internet, um PDF nunca aberto mostra um aviso, nunca outra página;
+   - nunca guarda respostas parciais (Range, 206), de erro ou redirecionadas sem limpar. */
 const VERSAO = "mqi-__VERSAO__";
 const NUCLEO = __NUCLEO__;
 const PAGINAS = __PAGINAS__;
@@ -841,23 +858,49 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("mqi-") && k !== VERSAO).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
-function guardar(req, resp) {
-  if (resp && resp.ok) { const copia = resp.clone(); caches.open(VERSAO).then((c) => c.put(req, copia)); }
+const ePdf = (url) => /\\.pdf$/i.test(url.pathname);
+/* chave da cópia: sem #, sem ?; "pasta/index.html" e "pasta/" são a mesma página */
+function chave(url) {
+  const u = new URL(url); u.hash = ""; u.search = "";
+  if (u.pathname.endsWith("/index.html")) u.pathname = u.pathname.slice(0, -10);
+  return u.href;
+}
+/* resposta redirecionada não pode servir a uma navegação: guarda-se uma cópia limpa */
+const limpa = async (r) => (r.redirected ? new Response(await r.blob(), { status: r.status, statusText: r.statusText, headers: r.headers }) : r);
+function guardar(e, k, resp) {
+  if (resp && resp.status === 200 && (resp.type === "basic" || resp.type === "cors")) {
+    const copia = resp.clone();
+    e.waitUntil(limpa(copia).then((r) => caches.open(VERSAO).then((c) => c.put(k, r))).catch(() => {}));
+  }
   return resp;
+}
+function pdfSemCopia(url) {
+  const nome = decodeURIComponent(url.pathname.split("/").pop());
+  const h = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>PDF sem cópia · Mensagens que Importam</title><style>body{margin:0;background:#24272c;color:#efe6d2;font:17px/1.6 system-ui,sans-serif}' +
+    'main{max-width:34rem;margin:14vh auto 0;padding:0 22px}h1{font:700 1.5rem/1.25 Georgia,serif;color:#e6c37a}a{color:#9fd8e0}code{word-break:break-all}</style></head>' +
+    '<body><main><h1>Este PDF ainda não está guardado</h1><p>Sem internet agora. O PDF <code></code> nunca foi aberto neste aparelho, então não há cópia dele.</p>' +
+    '<p>Com internet, abra-o uma vez: depois ele fica guardado e abre offline.</p><p><a href="' + chave(self.registration.scope) + '">Voltar ao blog</a> · ' +
+    '<a href="javascript:location.reload()">Tentar de novo</a></p></main></body></html>';
+  return new Response(h.replace("<code></code>", "<code>" + nome.replace(/[<>&"]/g, "") + "</code>"),
+    { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 self.addEventListener("fetch", (e) => {
   const req = e.request;
-  if (req.method !== "GET") return;
+  if (req.method !== "GET" || req.headers.has("range")) return;   /* pedaços de PDF: direto ao servidor */
   const url = new URL(req.url);
-  if (req.mode === "navigate") {
-    /* páginas: rede primeiro (conteúdo novo), cópia guardada se estiver sem internet */
-    e.respondWith(fetch(req).then((r) => guardar(req, r)).catch(() =>
-      caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match("./"))));
+  const fonte = url.hostname.endsWith("fonts.googleapis.com") || url.hostname.endsWith("fonts.gstatic.com");
+  if (fonte) { e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => guardar(e, req, r)))); return; }
+  if (url.origin !== location.origin) return;
+  const k = chave(req.url);
+  if (req.mode === "navigate" || ePdf(url)) {
+    /* páginas e PDFs: rede primeiro (conteúdo novo), cópia guardada se estiver sem internet */
+    e.respondWith(fetch(req).then((r) => guardar(e, k, r)).catch(() =>
+      caches.match(k, { ignoreSearch: true }).then((hit) => hit || (ePdf(url) ? pdfSemCopia(url) :
+        caches.match(chave(self.registration.scope)).then((r) => r || Response.error())))));
     return;
   }
-  if (url.origin === location.origin || url.hostname.endsWith("fonts.googleapis.com") || url.hostname.endsWith("fonts.gstatic.com")) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => guardar(req, r))));
-  }
+  e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => guardar(e, req, r))));
 });
 """
 
