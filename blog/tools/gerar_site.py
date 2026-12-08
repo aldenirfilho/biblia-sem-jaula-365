@@ -35,6 +35,9 @@ PASTAS_GERADAS = ["codice", "estudos", "diario", "biblioteca", "ancoras", "neuro
 ARQUIVOS_GERADOS = ["index.html", "sw.js", "manifest.webmanifest", "sitemap.xml", "feed.xml", "mesa.json",
                     "assets/site.css", "assets/site.js", "assets/busca.json"]
 
+# Ponte com o Ato nº 62 do Realmetaverso (Diário nº 032, 08/12/2026), acrescentada ao fim da página realmetaverso/.
+PONTE_EXTRATO = '<section class="sec" id="extrato-de-honra" aria-labelledby="ext-tit">\n      <h2 class="nd-h3" id="ext-tit">✨ A intenção da manhã no Realmetaverso</h2>\n      <p class="nd-lead">O <strong>Ato nº 62</strong> do Realmetaverso (Diário Oficial nº 032, 08/12/2026), <strong>Do Extrato de Honra e do Espectro do Mérito</strong>, convida a começar o dia com uma intenção honrada, e a mensagem do dia deste blog pode ser essa semente. À noite, o <strong>Exame da Honra</strong>: o que eu fiz de honrado hoje, onde posso fazer melhor amanhã e por quem sou grato.</p>\n      <div class="nd-duo">\n        <div class="nd-caixa"><h4>➕ Só se soma</h4><p>No reino o XP é contado pelo Céu, nunca retira nada, e cada erro é <strong>avaliado, não julgado</strong>.</p></div>\n        <div class="nd-caixa"><h4>😇 Anjo da Guarda</h4><p>A Apostila nº 1 diz que cada pessoa tem, desde o nascimento, um Anjo da Guarda: <strong>parceiro de batalha</strong>, no mesmo patamar.</p></div>\n      </div>\n      <div class="nd-acoes"><a class="btn" href="https://aldenirfilho.github.io/realmetaverso/extrato/" target="_blank" rel="noopener">✨ Ler o Ato nº 62</a> <a class="btn" href="https://aldenirfilho.github.io/realmetaverso/extrato/#art-28" target="_blank" rel="noopener">🌅 A prática diária</a></div>\n      <p class="nd-lead"><small>Obra de ficção e worldbuilding: as normas valem só dentro do Realmetaverso.</small></p>\n    </section>'
+
 MESA_DIARIO = 12        # linhas do diário no mesa.json (a Mesa mostra as 5 mais novas)
 
 PILARES = {
@@ -670,7 +673,7 @@ class Site:
                     na_busca={"k": "♾️ Página", "t": "Bíblia Enxuta para Neurodiversos", "s": "12 aflições, com passagem, ponte prática e limite honesto.", "d": "", "x": texto("neurodiversos")})
         self.pagina("realmetaverso/", "Concórdia das Tradições · o blog no Realmetaverso",
                     "O Ato nº 50 liga o blog ao Realmetaverso, universo de ficção e worldbuilding do autor: o rótulo religioso não é a medida de ninguém; "
-                    "contam as atitudes e as ações. Todas as tradições são respeitadas.", self.secao("realmetaverso", R, h1=True), "realmetaverso/", migalhas=[],
+                    "contam as atitudes e as ações. Todas as tradições são respeitadas.", self.secao("realmetaverso", R, h1=True) + "\n\n    " + PONTE_EXTRATO, "realmetaverso/", migalhas=[],
                     na_busca={"k": "🔮 Página", "t": "Concórdia das Tradições · Realmetaverso", "s": "O rótulo não pontua. O ato, sim.", "d": "", "x": texto("realmetaverso")})
         astro = preencher(self.secao("astrolabio", R), "emblema-2", self.emblema(False))
         self.pagina("manifesto/", "Manifesto · o que este blog defende",
