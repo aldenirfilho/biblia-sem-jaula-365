@@ -601,6 +601,9 @@
           <button class="btn" id="copiar">📋 Copiar backup</button>
           <button class="btn perigo" id="zerar">🧹 Zerar progresso</button>
         </div></section>
+      <section class="codice bloco"><h2>🔮 No Realmetaverso</h2>
+        <p class="aviso">A trilha tem <b>portal no site do Realmetaverso</b>: mostra onde você parou, o dia de hoje, os PDFs e as pontes com a <b>Concórdia das Tradições</b> — “Muitas casas, uma só mesa.”</p>
+        <div class="acoes"><a class="btn ouro" href="https://aldenirfilho.github.io/realmetaverso/biblia365/"${NO_PAGES ? '' : ' target="_blank" rel="noopener"'}>🔮 Abrir o portal</a><a class="btn" href="https://aldenirfilho.github.io/realmetaverso/codice/#mesa"${NO_PAGES ? '' : ' target="_blank" rel="noopener"'}>🪑 Mesa das Mensagens</a></div></section>
       <section class="codice bloco"><h2>📲 Instalar como app</h2>
         <p class="aviso"><b>iPhone/iPad:</b> Safari → Compartilhar → <i>Adicionar à Tela de Início</i>. <b>Mac:</b> Safari → Arquivo → <i>Adicionar ao Dock</i>. <b>Android/Chrome:</b> menu ⋮ → <i>Instalar app</i>. Depois da primeira abertura, funciona sem internet.</p>
         ${instalar ? '<div class="acoes"><button class="btn ouro" id="instalar">📲 Instalar agora</button></div>' : ''}
