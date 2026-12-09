@@ -100,7 +100,10 @@
   let S = { token: '', gist: '', ultimo: 0 };
   try { S = Object.assign(S, JSON.parse(localStorage.getItem(CHAVE_SYNC) || '{}')); } catch (e) { /* sem config */ }
   const salvarS = () => { try { localStorage.setItem(CHAVE_SYNC, JSON.stringify({ token: S.token, gist: S.gist, ultimo: S.ultimo })); } catch (e) { /* ignora */ } };
-  const SY = { estado: S.token ? 'ok' : 'off', msg: '', rodando: null, denovo: false, pendente: false, t: null, mud: 0 };
+  const SY = { estado: S.token ? 'ok' : 'off', msg: '', rodando: null, denovo: false, pendente: false, t: null, mud: 0, etag: '', remoto: null, conferido: 0, vivo: 0 };
+  // ao vivo: com o app aberto, confere a nuvem a cada 15 s; se outro aparelho mexeu há menos de 2 min, a cada 8 s.
+  // A consulta é condicional (If-None-Match): quando nada mudou, o GitHub responde 304, sem baixar nada.
+  const AO_VIVO = 15000, AO_VIVO_RAPIDO = 8000, JANELA_RAPIDA = 120000, ESPERA_ENVIO = 1200;
 
   const ordenar = o => Object.keys(o || {}).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).reduce((r, k) => (r[k] = o[k], r), {});
   const estadoSync = x => ({ atual: x.atual || 1, atualT: x.atualT || 0, zerado: x.zerado || 0, feitos: ordenar(x.feitos), missoes: ordenar(x.missoes), marcas: ordenar(x.marcas), notas: ordenar(x.notas), notasT: ordenar(x.notasT) });
@@ -180,7 +183,7 @@
 
   function pintarNuvem() {
     const c = document.getElementById('nuvem'); if (!c) return;
-    const txt = { off: 'Sincronização desligada — toque para ligar', sync: 'Sincronizando…', ok: 'Sincronizado' + (S.ultimo ? ' às ' + new Date(S.ultimo).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''), erro: SY.msg || 'Erro na sincronização', offline: 'Sem internet — guardado neste aparelho' }[SY.estado];
+    const txt = { off: 'Sincronização desligada — toque para ligar', sync: 'Sincronizando…', ok: 'Sincronizado ao vivo' + (S.ultimo ? ' · conferido às ' + new Date(S.ultimo).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''), erro: SY.msg || 'Erro na sincronização', offline: 'Sem internet — guardado neste aparelho' }[SY.estado];
     c.dataset.estado = SY.estado; c.title = txt; c.setAttribute('aria-label', '☁️ ' + txt);
     const st = document.getElementById('sync-status');
     if (st) st.innerHTML = SY.estado === 'off' ? '' : `<b>${{ sync: '🔄', ok: '✅', erro: '⚠️', offline: '⏸️' }[SY.estado]}</b> ${esc(txt)} · neste ${esc(APARELHO)}`;
@@ -188,11 +191,15 @@
   function estadoNuvem(e, msg) { SY.estado = e; SY.msg = msg || ''; pintarNuvem(); }
 
   const PODE_NUVEM = NO_PAGES || location.protocol === 'file:';
-  async function gh(caminho, opts = {}) {
-    const h = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + S.token, 'X-GitHub-Api-Version': '2022-11-28' };
+  async function pedir(caminho, opts = {}, extra = {}) {
+    const h = Object.assign({ Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + S.token, 'X-GitHub-Api-Version': '2022-11-28' }, extra);
     if (opts.body) h['Content-Type'] = 'application/json';
     const r = await fetch('https://api.github.com' + caminho, Object.assign({ cache: 'no-store' }, opts, { headers: h }));
-    if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; e.limite = r.headers.get('x-ratelimit-remaining') === '0'; throw e; }
+    if (!r.ok && r.status !== 304) { const e = new Error('HTTP ' + r.status); e.status = r.status; e.limite = r.headers.get('x-ratelimit-remaining') === '0'; throw e; }
+    return r;
+  }
+  async function gh(caminho, opts = {}) {
+    const r = await pedir(caminho, opts);
     return r.status === 204 ? null : r.json();
   }
   function msgErro(e) {
@@ -204,12 +211,17 @@
     return `⚠️ GitHub respondeu ${e.status} — tento de novo depois`;
   }
   async function lerGist() {
-    const g = await gh('/gists/' + S.gist);
+    // consulta condicional: se o Gist não mudou desde a última leitura, vale a cópia que já está aqui
+    const r = await pedir('/gists/' + S.gist, {}, SY.etag && SY.remoto ? { 'If-None-Match': SY.etag } : {});
+    if (r.status === 304) return SY.remoto;
+    const g = await r.json();
     const f = g.files && g.files[ARQ];
-    if (!f) return null;
+    if (!f) { SY.etag = ''; SY.remoto = null; return null; }
     let txt = f.content;
     if (f.truncated && f.raw_url) txt = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
-    try { return JSON.parse(txt); } catch (e) { return null; }
+    let j = null; try { j = JSON.parse(txt); } catch (e) { /* conteúdo estranho */ }
+    SY.etag = j ? (r.headers.get('etag') || '') : ''; SY.remoto = j;
+    return j;
   }
   async function acharOuCriarGist() {
     for (let p = 1; p <= 5; p++) {
@@ -232,11 +244,18 @@
         if (!S.gist) { S.gist = await acharOuCriarGist(); salvarS(); }
         let remoto;
         try { remoto = await lerGist(); }
-        catch (e) { if (e.status === 404) { S.gist = await acharOuCriarGist(); salvarS(); remoto = await lerGist(); } else throw e; }
+        catch (e) { if (e.status === 404) { SY.etag = ''; SY.remoto = null; S.gist = await acharOuCriarGist(); salvarS(); remoto = await lerGist(); } else throw e; }
         const b = remoto && remoto.estado ? sanear(remoto.estado) : null;
-        if (b) aplicarDeFora(b, remoto.dispositivo && remoto.dispositivo !== APARELHO ? remoto.dispositivo : '');
-        if (!b || canon(E) !== canon(b)) await gh('/gists/' + S.gist, { method: 'PATCH', body: JSON.stringify({ description: DESC_GIST, files: { [ARQ]: { content: pacoteSync() } } }) });
-        SY.pendente = SY.mud !== mud0; S.ultimo = Date.now(); salvarS(); estadoNuvem('ok');
+        if (b) {
+          const x = aplicarDeFora(b, remoto.dispositivo && remoto.dispositivo !== APARELHO ? remoto.dispositivo : '');
+          if (x.mudou) SY.vivo = Date.now();
+        }
+        if (!b || canon(E) !== canon(b)) {
+          const pacote = pacoteSync();
+          await gh('/gists/' + S.gist, { method: 'PATCH', body: JSON.stringify({ description: DESC_GIST, files: { [ARQ]: { content: pacote } } }) });
+          SY.remoto = JSON.parse(pacote); SY.etag = '';
+        }
+        SY.pendente = SY.mud !== mud0; SY.conferido = S.ultimo = Date.now(); salvarS(); estadoNuvem('ok');
       } catch (e) {
         const m = msgErro(e);
         if (m === null) estadoNuvem('offline'); else estadoNuvem('erro', m);
@@ -249,7 +268,7 @@
   }
   function agendarSync() {
     if (!S.token || !PODE_NUVEM) return;
-    SY.pendente = true; SY.mud++; clearTimeout(SY.t); SY.t = setTimeout(sincronizar, 2500);
+    SY.pendente = true; SY.mud++; clearTimeout(SY.t); SY.t = setTimeout(sincronizar, ESPERA_ENVIO);
   }
   // ao sair do app com mudança ainda não enviada: envio rápido (o outro aparelho repõe o que for dele na próxima vez)
   function envioRapido() {
@@ -271,13 +290,32 @@
       S.token = ''; S.gist = ''; salvarS(); estadoNuvem('erro', m); toast(m); return false;
     }
   }
-  function desligar() { S.token = ''; S.gist = ''; S.ultimo = 0; salvarS(); clearTimeout(SY.t); SY.pendente = false; estadoNuvem('off'); }
+  function desligar() { S.token = ''; S.gist = ''; S.ultimo = 0; salvarS(); clearTimeout(SY.t); SY.pendente = false; SY.etag = ''; SY.remoto = null; estadoNuvem('off'); }
 
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); else envioRapido(); });
   window.addEventListener('pagehide', envioRapido);
   window.addEventListener('online', () => sincronizar());
-  window.addEventListener('focus', () => { if (S.token && Date.now() - (S.ultimo || 0) > 20000) sincronizar(); });
-  setInterval(() => { if (document.visibilityState === 'visible') sincronizar(); }, 90000);
+  window.addEventListener('focus', () => { if (S.token && Date.now() - (SY.conferido || 0) > 5000) sincronizar(); });
+  // relógio do "ao vivo": só com o app visível; a cada 15 s, ou 8 s logo depois de mudança vinda de outro aparelho
+  setInterval(() => {
+    if (!S.token || !PODE_NUVEM || SY.rodando || document.visibilityState !== 'visible') return;
+    const passo = Date.now() - SY.vivo < JANELA_RAPIDA ? AO_VIVO_RAPIDO : AO_VIVO;
+    if (Date.now() - (SY.conferido || 0) >= passo) sincronizar();
+  }, 2000);
+  // abas e janelas do mesmo aparelho (inclusive o portal no Realmetaverso): mudança numa aparece na outra na hora
+  window.addEventListener('storage', ev => {
+    if (ev.key === CHAVE && ev.newValue) {
+      try { if (D) aplicarDeFora(sanear(JSON.parse(ev.newValue)), ''); } catch (e) { /* ignora */ }
+    } else if (ev.key === CHAVE_SYNC) {
+      let n = {}; try { n = JSON.parse(ev.newValue || '{}'); } catch (e) { /* ignora */ }
+      const tinha = !!S.token;
+      S.token = n.token || ''; S.gist = n.gist || ''; S.ultimo = n.ultimo || 0;
+      if (!S.token) { SY.etag = ''; SY.remoto = null; estadoNuvem('off'); }
+      else if (!tinha) { estadoNuvem('ok'); sincronizar(); }
+      else pintarNuvem();
+      if (!!S.token !== tinha && /^#\/(caderno|sincronizar)/.test(location.hash)) render();
+    }
+  });
 
   // ---- link de transferência (sem chave): #/importar/<código> ----
   const b64url = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -576,7 +614,7 @@
         ${!PODE_NUVEM ? `<p class="aviso">⚠️ Nesta cópia a nuvem não funciona. Abra o app pelo link do GitHub: <a href="${APP_GITHUB}" target="_blank" rel="noopener">${APP_GITHUB.replace('https://', '')}</a></p>`
         : S.token ? `<p class="sync-status" id="sync-status" aria-live="polite"></p>
           <div class="acoes"><button class="btn ouro" id="sync-agora">🔄 Sincronizar agora</button><button class="btn" id="sync-desligar">🔌 Desligar neste aparelho</button></div>
-          <p class="aviso">Liga uma vez em cada aparelho. Depois é sozinho: ao abrir, ao voltar ao app e alguns segundos após cada mudança.</p>`
+          <p class="aviso">🟢 <b>Ao vivo:</b> com o app aberto em vários aparelhos ao mesmo tempo, cada mudança vai para a nuvem em ~1 s e aparece nos outros em até 15 s (8 s quando os dois estão em uso). Abas do mesmo aparelho se atualizam na hora. Liga uma vez em cada aparelho.</p>`
         : `<p class="sync-status" id="sync-status" aria-live="polite"></p><ol class="passos">
             <li>Gere a chave no GitHub: <a href="${LINK_TOKEN}" target="_blank" rel="noopener">🔑 abrir a página da chave</a> — marque <b>só “gist”</b> e validade <b>No expiration</b>. Já tem a chave do <b>Códice 360X</b>? Pode usar a mesma.</li>
             <li>Cole a chave aqui e toque em Ligar:
