@@ -408,7 +408,7 @@
         <button class="btn peq" data-acao="menor" aria-label="Diminuir letra">A−</button>
         <button class="btn peq" data-acao="maior" aria-label="Aumentar letra">A+</button>
         <button class="btn peq" data-acao="fonte" aria-pressed="${E.fonte === 'dislexia'}">🔤 ${E.fonte === 'dislexia' ? FA : 'Lora'}</button>
-        <button class="btn peq" data-acao="tema" aria-label="Trocar tema claro/escuro">${E.tema === 'pergaminho' ? '🌙 Escuro' : '☀️ Claro'}</button>
+        <button class="btn peq" data-acao="tema" aria-label="Cor do app: trocar entre claro e escuro">🎨 Cor: ${E.tema === 'pergaminho' ? '☀️ Clara' : '🌙 Escura'}</button>
       </div>
       <article class="codice folio" aria-labelledby="titulo-dia">
         <header class="folio-cabeca">
@@ -711,7 +711,7 @@
         <div class="notas-lista">${marcas.length ? marcas.map(textoMarca).filter(Boolean).map(m => `<a class="nota-item" href="#/dia/${m.d}"><small>${esc(m.ref)} · Dia ${m.d}</small><p>${esc(m.t)}</p></a>`).join('') : '<p class="vazio">Toque num versículo durante a leitura para guardá-lo aqui.</p>'}</div></section>
       <section class="codice bloco"><h2>⚙️ Preferências</h2>
         <div class="preferencias">
-          <div class="pref"><span>🎨 Tema</span><div class="seg" role="group" aria-label="Tema"><button data-pref="tema" data-v="codice" aria-pressed="${E.tema === 'codice'}">🌙 Escuro</button><button data-pref="tema" data-v="pergaminho" aria-pressed="${E.tema === 'pergaminho'}">☀️ Claro</button></div></div>
+          <div class="pref"><span>🎨 Cor do app</span><div class="seg" role="group" aria-label="Cor do app"><button data-pref="tema" data-v="codice" aria-pressed="${E.tema === 'codice'}">🌙 Escuro</button><button data-pref="tema" data-v="pergaminho" aria-pressed="${E.tema === 'pergaminho'}">☀️ Claro</button></div></div>
           <div class="pref"><span>📚 Formato da leitura</span><div class="seg" role="group" aria-label="Formato da leitura"><button data-pref="modo" data-v="pergaminho" aria-pressed="${E.modo !== 'codice'}">📜 Pergaminho</button><button data-pref="modo" data-v="codice" aria-pressed="${E.modo === 'codice'}">📖 Códice</button></div></div>
           <div class="pref"><span>🔤 Fonte de leitura</span><div class="seg" role="group" aria-label="Fonte"><button data-pref="fonte" data-v="lora" aria-pressed="${E.fonte === 'lora'}">Lora</button><button data-pref="fonte" data-v="dislexia" aria-pressed="${E.fonte === 'dislexia'}">${FA}</button></div></div>
           <div class="pref"><span>🔠 Tamanho da letra</span><div class="seg" role="group" aria-label="Tamanho"><button data-pref="tam" data-v="0.9" aria-pressed="${E.tam <= 0.95}">P</button><button data-pref="tam" data-v="1" aria-pressed="${E.tam > 0.95 && E.tam < 1.15}">M</button><button data-pref="tam" data-v="1.2" aria-pressed="${E.tam >= 1.15 && E.tam < 1.35}">G</button><button data-pref="tam" data-v="1.4" aria-pressed="${E.tam >= 1.35}">GG</button></div></div>
