@@ -111,7 +111,9 @@ const t=document.createElement('div');t.id='b360t';t.setAttribute('role','status
 const c=document.createElement('div');c.id='b360c';c.setAttribute('role','status');c.setAttribute('aria-live','polite');document.body.appendChild(c);
 /* blocos destacáveis */
 const FORA='#b360,#b360f,header,nav,footer,form,button,select,textarea,input,script,style,noscript,svg,[contenteditable],[aria-hidden="true"],.b360-nao';
-let i=0;$$('p,li,h1,h2,h3,h4,td,th,blockquote,figcaption,dd,dt',raiz).forEach(el=>{if(el.closest(FORA)||el.querySelector('p,li,div,table,ul,ol,blockquote'))return;if(!el.textContent.trim())return;el.dataset.b360='b'+(i++)});
+let i=0;const numera=()=>{let novos=0;$$('p,li,h1,h2,h3,h4,td,th,blockquote,figcaption,dd,dt',raiz).forEach(el=>{if(el.dataset.b360||el.closest(FORA)||el.querySelector('p,li,div,table,ul,ol,blockquote'))return;if(!el.textContent.trim())return;el.dataset.b360='b'+(i++);novos++});return novos};numera();
+/* páginas que montam o texto depois (apps): numera o que chegar e reaplica os destaques */
+let obT;const ob=new MutationObserver(()=>{if(pausa)return;clearTimeout(obT);obT=setTimeout(()=>{if(numera())aplicaTodos()},700)});ob.observe(raiz,{childList:true,subtree:true});
 aplicaTodos();pinta();conta();prog();
 fixos=$$('body *').filter(el=>{if(el.closest('#b360,#b360f,#b360t,#b360c'))return false;const c=getComputedStyle(el);return(c.position==='sticky'||c.position==='fixed')&&parseFloat(c.top)<=4&&c.bottom!=='0px'&&el.offsetHeight<220});ajusta();addEventListener('resize',ajusta);
 }
@@ -136,7 +138,7 @@ function aplicaUm(h){const el=$(`[data-b360="${h.bid}"]`);if(!el)return;
  for(const n of nos(el)){const a=pos,b=pos+n.length;pos=b;if(b<=s||a>=fim)continue;const s0=Math.max(s,a)-a,s1=Math.min(fim,b)-a;let alvo=n;if(s0>0)alvo=alvo.splitText(s0);if(s1-s0<alvo.length)alvo.splitText(s1-s0);
   const m=document.createElement('mark');m.className='b360-hl b360-'+h.cor;m.dataset.b360h=h.id;if(prim){m.dataset.prim='1';prim=false}if(h.nota){m.dataset.nota='1';m.title='📝 '+h.nota}alvo.parentNode.insertBefore(m,alvo);m.appendChild(alvo)}}
 function limpa(){$$('mark.b360-hl').forEach(m=>{const p=m.parentNode;while(m.firstChild)p.insertBefore(m.firstChild,m);p.removeChild(m);p.normalize()});$$('[data-b360p]').forEach(el=>{el.className=el.className.replace(/\bb360p-\w+/g,'').trim();delete el.dataset.b360p;el.removeAttribute('title')})}
-function aplicaTodos(){limpa();HL.forEach(aplicaUm)}
+let pausa=false;function aplicaTodos(){pausa=true;limpa();HL.forEach(aplicaUm);setTimeout(()=>{pausa=false},0)}
 const novoId=()=>'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 function add(h){snap();HL.push(h);aplicaTodos();salva()}
 function tira(id){snap();HL=HL.filter(h=>h.id!==id);aplicaTodos();salva()}
