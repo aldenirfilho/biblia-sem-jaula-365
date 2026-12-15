@@ -439,3 +439,25 @@ window.MQI_FOLIOS=[[1,"2026-10-07","codice/001-o-rito-sem-a-pratica-e-casca/","O
   doc.addEventListener("visibilitychange", () => { if (!doc.hidden) conferirDia(); });
   setInterval(() => { relogio(); relogioUtc(); conferirDia(); }, 1000);
 })();
+
+/* Contador de visitas anônimo (GoatCounter, a mesma conta do AldenirMed 360X).
+   Sem código de terceiros e sem cookies: só um aviso com o endereço da página, o título, a origem da visita
+   (sem parâmetros) e a largura da tela. Nada do que a pessoa escreve, marca ou calcula é enviado.
+   Para não contar as próprias visitas: abra qualquer página com #toggle-goatcounter no fim do endereço. */
+(function(){
+  'use strict';
+  if(location.hostname!=='aldenirfilho.github.io'||window.top!==window.self||navigator.webdriver)return;
+  try{
+    if(location.hash==='#toggle-goatcounter'){
+      const fora=localStorage.getItem('skipgc')==='t';
+      if(fora)localStorage.removeItem('skipgc');else localStorage.setItem('skipgc','t');
+      alert(fora?'Contador ligado: suas visitas voltam a ser contadas.':'Contador desligado neste navegador: suas visitas não são contadas.');
+      return;
+    }
+    if(localStorage.getItem('skipgc')==='t')return;
+  }catch(_){}
+  const q=new URLSearchParams({p:location.pathname.replace(/index\.html$/,''),t:document.title,r:document.referrer.split(/[?#]/)[0],s:String(screen.width),rnd:Math.random().toString(36).slice(2,8)});
+  const img=new Image();
+  img.referrerPolicy='no-referrer';
+  img.src='https://aldenirrochadeoliveirafilho1989.goatcounter.com/count?'+q;
+}());
