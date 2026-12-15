@@ -13,9 +13,10 @@
 
   /* ---------------- estado ---------------- */
   // Padrão pedido em 23/11/2026: visualização clara (Pergaminho) e leitura em OpenDyslexic
+  // modo (15/12/2026): formato da leitura — 'pergaminho' = rolo contínuo (rolar) · 'codice' = livro em páginas (folhear). Fica por aparelho.
   // feitos/missoes/marcas: valor > 0 = marcado em (ms); valor < 0 = desmarcado em (ms). Assim a sincronização sabe o que é mais recente.
   // zerado: data do último "Zerar"; tudo anterior a ela some em todos os aparelhos
-  const padrao = () => ({ atual: 1, atualT: 0, zerado: 0, feitos: {}, missoes: {}, notas: {}, notasT: {}, marcas: {}, tema: 'pergaminho', fonte: 'dislexia', tam: 1, prefs2: 1, criado: Date.now() });
+  const padrao = () => ({ atual: 1, atualT: 0, zerado: 0, feitos: {}, missoes: {}, notas: {}, notasT: {}, marcas: {}, tema: 'pergaminho', fonte: 'dislexia', tam: 1, modo: 'pergaminho', prefs2: 1, criado: Date.now() });
   let E = padrao();
   try {
     const raw = localStorage.getItem(CHAVE);
@@ -37,6 +38,7 @@
   const aplicarPrefs = () => {
     document.documentElement.dataset.tema = E.tema;
     document.documentElement.dataset.fonte = E.fonte;
+    document.documentElement.dataset.modo = E.modo === 'codice' ? 'codice' : 'pergaminho';
     document.documentElement.style.setProperty('--tam', E.tam);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = E.tema === 'pergaminho' ? '#EDE4CF' : '#0E1217';
@@ -88,7 +90,7 @@
 
   /* ---------------- sincronização entre aparelhos ---------------- */
   // Regra: em cada dia, nota, missão e versículo vale a mudança mais recente; o "dia atual" é o último aberto.
-  // Tema, fonte e tamanho da letra ficam por aparelho (o iPhone e o Mac podem ter leituras diferentes).
+  // Tema, fonte, tamanho da letra e formato da leitura (pergaminho/códice) ficam por aparelho (o iPhone e o Mac podem ter leituras diferentes).
   const CHAVE_SYNC = 'bsj365.sync.v1';
   const ARQ = 'bsj365-progresso.json';
   const DESC_GIST = '📖🔥 BÍBLIA SEM JAULA 365 · progresso (sincronização) · ALDENIR ROCHA DE OLIVEIRA FILHO · PROJETO 360X';
@@ -389,12 +391,24 @@
       return `<div class="passagem"><h3>${esc(r.ref)}</h3><p class="texto">${txt}</p></div>`;
     }).join('');
     const conceitos = d.c.map(([t, x]) => `<div class="conceito"><b>${esc(t)}</b><span>${esc(cap(x))}.</span></div>`).join('');
+    const codice = E.modo === 'codice';
+    const leitura = `
+        <h2 class="rotulo">📖 Leitura</h2>
+        ${passagens}
+        <p class="dica-vs">✨ Toque num versículo para marcá-lo no seu caderno.</p>
+        <h2 class="rotulo">💡 3 conceitos</h2>
+        <div class="conceitos">${conceitos}</div>
+        <figure class="sabedoria"><q>${esc(d.sab)}</q><small>⚔️ palavra de sabedoria · conteúdo editorial</small></figure>`;
     main.innerHTML = `
+      <div class="formato" role="group" aria-label="Formato da leitura">
+        <div class="seg"><button data-modo="pergaminho" aria-pressed="${!codice}" title="Rolo contínuo: role a tela para ler">📜 Pergaminho</button><button data-modo="codice" aria-pressed="${codice}" title="Livro em páginas: folheie para ler">📖 Códice</button></div>
+        <small>${codice ? 'Livro em páginas · folheie ◀ ▶ ou deslize' : 'Rolo contínuo · role para ler'}</small>
+      </div>
       <div class="ajustes" role="group" aria-label="Ajustes de leitura">
         <button class="btn peq" data-acao="menor" aria-label="Diminuir letra">A−</button>
         <button class="btn peq" data-acao="maior" aria-label="Aumentar letra">A+</button>
         <button class="btn peq" data-acao="fonte" aria-pressed="${E.fonte === 'dislexia'}">🔤 ${E.fonte === 'dislexia' ? FA : 'Lora'}</button>
-        <button class="btn peq" data-acao="tema">${E.tema === 'pergaminho' ? '🌙 Códice' : '☀️ Pergaminho'}</button>
+        <button class="btn peq" data-acao="tema" aria-label="Trocar tema claro/escuro">${E.tema === 'pergaminho' ? '🌙 Escuro' : '☀️ Claro'}</button>
       </div>
       <article class="codice folio" aria-labelledby="titulo-dia">
         <header class="folio-cabeca">
@@ -405,12 +419,13 @@
             <p class="meta">📖 ${esc(d.l)} · ⏱️ ~${d.m} min</p>
           </div>
         </header>
-        <h2 class="rotulo">📖 Leitura</h2>
-        ${passagens}
-        <p class="dica-vs">✨ Toque num versículo para marcá-lo no seu caderno.</p>
-        <h2 class="rotulo">💡 3 conceitos</h2>
-        <div class="conceitos">${conceitos}</div>
-        <figure class="sabedoria"><q>${esc(d.sab)}</q><small>⚔️ palavra de sabedoria · conteúdo editorial</small></figure>
+        ${codice ? `
+        <div class="livro" id="livro" aria-roledescription="livro em páginas"><div class="miolo" id="miolo">${leitura}</div></div>
+        <div class="folhear">
+          <button class="btn" data-pag="-1" aria-label="Página anterior">◀</button>
+          <span id="pag-txt" aria-live="polite">Página 1</span>
+          <button class="btn" data-pag="1" aria-label="Próxima página">▶</button>
+        </div>` : leitura}
         <label class="missao"><input type="checkbox" id="missao" ${on(E.missoes, n) ? 'checked' : ''}><span><b>🎯 Missão do dia</b><span>${esc(d.mis)}</span></span></label>
         <section class="nota">
           <h2 class="rotulo">✍️ Minha nota <span class="sr">do dia ${n}</span></h2>
@@ -456,8 +471,100 @@
       if (prox !== n) setTimeout(() => { location.hash = `#/dia/${prox}`; }, 700); else render();
     });
     main.querySelector('[data-acao="compartilhar"]').addEventListener('click', () => compartilhar(d));
+    main.querySelectorAll('[data-modo]').forEach(b => b.addEventListener('click', () => {
+      if (E.modo === b.dataset.modo) return;
+      E.modo = b.dataset.modo; salvarLocal(); aplicarPrefs(); render();
+      toast(E.modo === 'codice' ? '📖 Códice: folheie as páginas' : '📜 Pergaminho: role para ler');
+    }));
+    if (codice) montarLivro(n);
     ligarAjustes();
   }
+
+  /* ---------------- códice: a leitura em páginas ---------------- */
+  // Colunas CSS do tamanho exato da janela de leitura; cada coluna é uma página. No celular, 1 página; da largura de 900 px, 2 páginas abertas (livro aberto).
+  let LIVRO = null;
+  function montarLivro(n) {
+    const livro = document.getElementById('livro'), miolo = document.getElementById('miolo'), txt = document.getElementById('pag-txt');
+    if (!livro) return;
+    const L = LIVRO = { n, pag: 0, total: 1, passo: 0, porVista: 1 };
+    const chavePag = 'bsj365.pag.' + n;
+    try { L.pag = +sessionStorage.getItem(chavePag) || 0; } catch (e) { /* ignora */ }
+    const medir = () => {
+      if (LIVRO !== L || !livro.isConnected) return;
+      const G = 36, W = miolo.clientWidth;
+      const nav = innerWidth >= 900 ? 0 : (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 64);
+      const topo = (document.querySelector('.topo') || {}).offsetHeight || 64;
+      const H = Math.max(320, Math.min(1100, innerHeight - topo - nav - 92)); // a página inteira + os botões de folhear cabem na tela
+      L.porVista = W >= 760 ? 2 : 1;
+      const colW = (W - G * (L.porVista - 1)) / L.porVista;
+      livro.style.height = H + 'px';
+      miolo.style.height = H + 'px'; miolo.style.columnCount = L.porVista; miolo.style.columnGap = G + 'px';
+      livro.classList.toggle('aberto', L.porVista === 2);
+      livro.style.setProperty('--meio', (miolo.offsetLeft + colW + G / 2) + 'px');
+      L.passo = W + G;
+      // última coluna real: maior borda direita entre os blocos dentro do miolo
+      const t = miolo.style.transform; miolo.style.transition = 'none'; miolo.style.transform = 'none';
+      const x0 = miolo.getBoundingClientRect().left; let dir = 0;
+      miolo.querySelectorAll('.passagem, .vs, .rotulo, .dica-vs, .conceito, .sabedoria').forEach(el => { for (const r of el.getClientRects()) dir = Math.max(dir, r.right - x0); });
+      miolo.style.transform = t; void miolo.offsetWidth; miolo.style.transition = '';
+      const colunas = Math.max(1, Math.floor((dir - 1) / (colW + G)) + 1);
+      L.colunas = colunas; L.total = Math.max(1, Math.ceil(colunas / L.porVista));
+      ir(L.pag, true);
+    };
+    const ir = (p, semAnim) => {
+      L.pag = Math.max(0, Math.min(L.total - 1, p));
+      if (semAnim) { miolo.style.transition = 'none'; }
+      miolo.style.transform = `translateX(${-L.pag * L.passo}px)`;
+      if (semAnim) { void miolo.offsetWidth; miolo.style.transition = ''; }
+      else enquadrar();
+      const a = L.pag * L.porVista + 1, b = Math.min(a + L.porVista - 1, L.colunas || 1);
+      txt.textContent = a < b ? `Páginas ${a}–${b} de ${L.colunas}` : `Página ${a} de ${L.colunas || 1}`;
+      main.querySelector('[data-pag="-1"]').disabled = L.pag === 0;
+      const prox = main.querySelector('[data-pag="1"]');
+      const ult = L.pag >= L.total - 1;
+      prox.textContent = ult ? '✍️ Fim' : '▶'; prox.setAttribute('aria-label', ult ? 'Fim da leitura: ir para missão e nota' : 'Próxima página');
+      prox.classList.toggle('ouro', ult);
+      try { sessionStorage.setItem(chavePag, L.pag); } catch (e) { /* ignora */ }
+    };
+    // ao folhear, deixa a página inteira à vista (logo abaixo do cabeçalho)
+    const enquadrar = () => {
+      const topo = (document.querySelector('.topo') || {}).offsetHeight || 64, r = livro.getBoundingClientRect();
+      const fim = main.querySelector('.folhear').getBoundingClientRect().bottom;
+      const nav = innerWidth >= 900 ? 0 : (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 64);
+      if (r.top < topo || fim > innerHeight - nav) scrollTo({ top: scrollY + r.top - topo - 8, behavior: 'smooth' });
+    };
+    L.ir = ir; L.medir = medir;
+    main.querySelectorAll('[data-pag]').forEach(b => b.addEventListener('click', () => {
+      const d = +b.dataset.pag;
+      if (d > 0 && L.pag >= L.total - 1) { document.querySelector('.missao')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      ir(L.pag + d);
+    }));
+    // deslizar com o dedo (sem atrapalhar o toque que marca versículo)
+    let x = null, y = null;
+    livro.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
+    livro.addEventListener('touchend', e => {
+      if (x === null) return;
+      const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y; x = null;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) ir(L.pag + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+    // foco por teclado num versículo de outra página: vira até ela
+    livro.addEventListener('focusin', e => {
+      livro.scrollLeft = 0;
+      const r = e.target.getBoundingClientRect(), base = livro.getBoundingClientRect();
+      if (r.left < base.left - 2 || r.left > base.right) ir(L.pag + Math.floor((r.left - base.left) / L.passo));
+    });
+    livro.addEventListener('scroll', () => { livro.scrollLeft = 0; });
+    medir();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(medir);
+    setTimeout(medir, 400);
+  }
+  addEventListener('resize', () => { clearTimeout(window.__tLivro); window.__tLivro = setTimeout(() => LIVRO && LIVRO.medir && LIVRO.medir(), 150); });
+  addEventListener('keydown', e => {
+    if (!LIVRO || !LIVRO.ir || !document.getElementById('livro')) return;
+    const t = e.target; if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); LIVRO.ir(LIVRO.pag + 1); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); LIVRO.ir(LIVRO.pag - 1); }
+  });
 
   function ligarAjustes() {
     main.querySelectorAll('[data-acao="menor"],[data-acao="maior"],[data-acao="fonte"],[data-acao="tema"]').forEach(b => b.addEventListener('click', () => {
@@ -468,6 +575,7 @@
       if (a === 'tema') E.tema = E.tema === 'pergaminho' ? 'codice' : 'pergaminho';
       salvarLocal(); aplicarPrefs();
       if (a === 'fonte' || a === 'tema') render();
+      else if (LIVRO && LIVRO.medir) LIVRO.medir();
     }));
   }
 
@@ -603,7 +711,8 @@
         <div class="notas-lista">${marcas.length ? marcas.map(textoMarca).filter(Boolean).map(m => `<a class="nota-item" href="#/dia/${m.d}"><small>${esc(m.ref)} · Dia ${m.d}</small><p>${esc(m.t)}</p></a>`).join('') : '<p class="vazio">Toque num versículo durante a leitura para guardá-lo aqui.</p>'}</div></section>
       <section class="codice bloco"><h2>⚙️ Preferências</h2>
         <div class="preferencias">
-          <div class="pref"><span>🎨 Tema</span><div class="seg" role="group" aria-label="Tema"><button data-pref="tema" data-v="codice" aria-pressed="${E.tema === 'codice'}">🌙 Códice</button><button data-pref="tema" data-v="pergaminho" aria-pressed="${E.tema === 'pergaminho'}">☀️ Pergaminho</button></div></div>
+          <div class="pref"><span>🎨 Tema</span><div class="seg" role="group" aria-label="Tema"><button data-pref="tema" data-v="codice" aria-pressed="${E.tema === 'codice'}">🌙 Escuro</button><button data-pref="tema" data-v="pergaminho" aria-pressed="${E.tema === 'pergaminho'}">☀️ Claro</button></div></div>
+          <div class="pref"><span>📚 Formato da leitura</span><div class="seg" role="group" aria-label="Formato da leitura"><button data-pref="modo" data-v="pergaminho" aria-pressed="${E.modo !== 'codice'}">📜 Pergaminho</button><button data-pref="modo" data-v="codice" aria-pressed="${E.modo === 'codice'}">📖 Códice</button></div></div>
           <div class="pref"><span>🔤 Fonte de leitura</span><div class="seg" role="group" aria-label="Fonte"><button data-pref="fonte" data-v="lora" aria-pressed="${E.fonte === 'lora'}">Lora</button><button data-pref="fonte" data-v="dislexia" aria-pressed="${E.fonte === 'dislexia'}">${FA}</button></div></div>
           <div class="pref"><span>🔠 Tamanho da letra</span><div class="seg" role="group" aria-label="Tamanho"><button data-pref="tam" data-v="0.9" aria-pressed="${E.tam <= 0.95}">P</button><button data-pref="tam" data-v="1" aria-pressed="${E.tam > 0.95 && E.tam < 1.15}">M</button><button data-pref="tam" data-v="1.2" aria-pressed="${E.tam >= 1.15 && E.tam < 1.35}">G</button><button data-pref="tam" data-v="1.4" aria-pressed="${E.tam >= 1.35}">GG</button></div></div>
           <div class="pref"><span>🧭 Ir para o dia</span><form class="pular-dia" id="pular"><label class="sr" for="dia-n">Número do dia</label><input id="dia-n" type="number" min="1" max="365" inputmode="numeric" value="${E.atual}"><button class="btn peq" type="submit">Ir</button></form></div>

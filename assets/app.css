@@ -273,3 +273,22 @@ mark { background: var(--marca); color: inherit; border-radius: 3px; padding: 0 
 .colar summary { cursor: pointer; font: 500 14px Poppins, sans-serif; min-height: 40px; display: list-item; padding-top: 8px; color: var(--tinta); }
 .colar textarea { width: 100%; margin-top: 8px; border-radius: 12px; border: 1px dashed var(--linha); background: rgba(0,0,0,.12); padding: 10px 12px; font: 13px/1.4 ui-monospace, Menlo, monospace; word-break: break-all; }
 [data-tema="pergaminho"] .colar textarea { background: rgba(255,255,255,.6); }
+
+/* ---------- formato da leitura: 📜 pergaminho (rolo) · 📖 códice (páginas) — 15/12/2026 ---------- */
+.formato { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0 0 8px; }
+.formato small { font-size: 12px; color: var(--suave); }
+.formato .seg button { min-height: 38px; padding: 6px 14px; }
+.livro { position: relative; overflow: hidden; margin: 4px -4px 0; padding: 0 4px; }
+.miolo { column-fill: auto; transition: transform .38s cubic-bezier(.3,.7,.2,1); will-change: transform; }
+.miolo > :first-child { margin-top: 4px; }
+.miolo .passagem h3, .miolo .rotulo { break-after: avoid; }
+.miolo .conceitos { display: block; }
+.miolo .conceito { margin: 0 0 10px; break-inside: avoid; }
+.miolo .sabedoria { break-inside: avoid; }
+.miolo .texto { orphans: 2; widows: 2; }
+.livro.aberto::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--meio); width: 1px; background: linear-gradient(180deg, transparent, var(--linha) 12%, var(--linha) 88%, transparent); pointer-events: none; }
+.folhear { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--linha); }
+.folhear .btn { min-width: 64px; }
+.folhear .btn:disabled { opacity: .35; cursor: default; }
+.folhear span { font: 500 13px Poppins, sans-serif; color: var(--suave); text-align: center; }
+@media (prefers-reduced-motion: reduce) { .miolo { transition: none; } }
