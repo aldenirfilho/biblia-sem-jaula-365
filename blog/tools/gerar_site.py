@@ -320,7 +320,8 @@ class Site:
 <link rel="stylesheet" href="{esc(self.f.fontes)}">
 <link rel="stylesheet" href="{R}assets/site.css?v={self.v_css}">
 {cabeca}<script>document.documentElement.classList.add("js")</script>
-{ld_html}</head>
+{ld_html}<script src="{R}../assets/barra-360x/barra-360x.js" defer data-titulo="Mensagens que Importam"></script>
+</head>
 <body>
 <a class="btn pular" href="#conteudo">Pular para o conteúdo</a>
 <div class="pagina{"" if not cam else " pagina--interna"}" id="pagina">
