@@ -22,7 +22,9 @@
 | 🔤 **Leitura acessível** | letra ajustável, tema Códice (escuro) ou Pergaminho (claro) e fonte OpenDyslexic opcional |
 | 📲 **App instalável** | funciona offline depois da primeira abertura (PWA) |
 
-O progresso, as notas e as marcações ficam **só no aparelho** de quem usa (armazenamento local do navegador). Nada é enviado a servidor.
+O progresso, as notas e as marcações ficam **só no aparelho** de quem usa (armazenamento local do navegador), salvo se a pessoa ligar a sincronização.
+
+O site usa um **contador de visitas anônimo** (GoatCounter, sem cookies e sem código de terceiros): registra só a página aberta, a origem da visita e o tamanho da tela. Nada do caderno é enviado ao contador.
 
 ## 🗂️ Estrutura
 
