@@ -292,3 +292,71 @@ mark { background: var(--marca); color: inherit; border-radius: 3px; padding: 0 
 .folhear .btn:disabled { opacity: .35; cursor: default; }
 .folhear span { font: 500 13px Poppins, sans-serif; color: var(--suave); text-align: center; }
 @media (prefers-reduced-motion: reduce) { .miolo { transition: none; } }
+
+/* ---------- diagramação do dia: trilha de etapas (15/12/2026) ---------- */
+.trilha { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -2px 12px; padding: 2px; -webkit-overflow-scrolling: touch; }
+.trilha::-webkit-scrollbar { display: none; }
+.trilha button { flex: none; border: 1px solid var(--linha); background: var(--cartao); color: var(--tinta); border-radius: 999px; padding: 7px 13px; font: 500 13px Poppins, sans-serif; cursor: pointer; min-height: 38px; }
+.trilha button:hover { border-color: var(--ouro); }
+.dica-instalar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--ouro); background: rgba(201,160,74,.08); font-size: 13.5px; }
+.dica-instalar a { flex: 1; color: var(--tinta); text-decoration: none; }
+.dica-instalar .fechar { border: 0; background: transparent; color: var(--suave); font-size: 16px; cursor: pointer; min-width: 36px; min-height: 36px; }
+.folio .rotulo { scroll-margin-top: 90px; }
+
+/* ---------- 🧠 fixar e testar ---------- */
+.estudo { margin: 22px 0 6px; padding: 16px; }
+.estudo .rotulo { margin-top: 0; }
+.abas-estudo { display: flex; width: 100%; margin-bottom: 12px; }
+.abas-estudo button { flex: 1; border: 0; background: transparent; padding: 8px 6px; min-height: 42px; font: 500 13.5px Poppins, sans-serif; color: var(--tinta); cursor: pointer; }
+.abas-estudo button[aria-selected="true"] { background: var(--ouro2); color: #1A1406; font-weight: 600; }
+.flash { position: relative; min-height: 210px; border-radius: 16px; border: 1.5px solid var(--ouro); background: radial-gradient(circle at 30% 0%, rgba(233,196,106,.16), transparent 60%), var(--cartao); padding: 26px 18px 18px; cursor: pointer; display: grid; align-items: center; text-align: center; -webkit-tap-highlight-color: transparent; }
+.flash-frente, .flash-verso { grid-area: 1 / 1; font-family: var(--leitura); font-size: calc(16.5px * var(--tam)); line-height: 1.55; transition: opacity .25s, transform .35s; }
+.flash-verso { opacity: 0; transform: rotateX(70deg); pointer-events: none; }
+.flash.virado { border-color: var(--ciano); }
+.flash.virado .flash-frente { opacity: 0; transform: rotateX(-70deg); }
+.flash.virado .flash-verso { opacity: 1; transform: none; }
+.flash small { display: block; margin-top: 10px; font: 400 11.5px Poppins, sans-serif; color: var(--suave); }
+.flash .grande { font-size: 1.5em; color: var(--ouro2); }
+.flash-tag { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font: 600 10px Poppins, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--ciano2); }
+.flash-toque { opacity: .8; }
+.flash-nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 10px; }
+.flash-nav span { font: 500 12.5px Poppins, sans-serif; color: var(--suave); flex: 1; text-align: center; }
+.lacuna { display: inline-block; min-width: 4em; border-bottom: 2px solid var(--ouro2); color: transparent; }
+.mnem-codigo { text-align: center; padding: 14px; border-radius: 14px; border: 1px solid var(--linha); background: rgba(201,160,74,.08); margin-bottom: 12px; }
+.mnem-codigo small { display: block; font: 600 10.5px Poppins, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--ciano2); }
+.mnem-codigo b { font: 700 clamp(28px, 8vw, 40px)/1.15 Cinzel, serif; color: var(--ouro2); letter-spacing: .06em; }
+.mnem-lista { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.mnem-lista li { display: flex; gap: 12px; align-items: center; }
+.mnem-letra { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font: 700 22px Cinzel, serif; color: #1A1406; background: linear-gradient(180deg, #E9C46A, #C9A04A); }
+.mnem-lista b { display: block; font: 600 14.5px Poppins, sans-serif; }
+.mnem-lista small { display: block; font-family: var(--leitura); font-size: calc(14px * var(--tam)); color: var(--tinta2); }
+.mnem-dica { font-family: var(--leitura); font-size: calc(15px * var(--tam)); line-height: 1.55; margin: 8px 0; }
+.quiz { list-style: none; counter-reset: q; padding: 0; margin: 0; display: grid; gap: 14px; }
+.questao { counter-increment: q; border: 1px solid var(--linha2); border-radius: 14px; padding: 12px; }
+.enun { margin: 0 0 10px; font-family: var(--leitura); font-size: calc(15.5px * var(--tam)); line-height: 1.5; }
+.enun::before { content: counter(q) ". "; font: 700 14px Poppins, sans-serif; color: var(--ouro2); }
+.opcoes { display: grid; gap: 7px; }
+.opcao { display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%; border: 1px solid var(--linha); background: transparent; color: var(--tinta); border-radius: 12px; padding: 9px 11px; cursor: pointer; font-family: var(--leitura); font-size: calc(14.5px * var(--tam)); line-height: 1.45; min-height: 44px; }
+.opcao:hover:not(:disabled) { border-color: var(--ouro); background: rgba(201,160,74,.06); }
+.opcao:disabled { cursor: default; opacity: .75; }
+.opcao .letra { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 12.5px Poppins, sans-serif; border: 1px solid var(--linha); }
+.opcao.certa { opacity: 1; border-color: var(--ok); background: rgba(95,207,138,.14); }
+.opcao.certa .letra { background: var(--ok); color: #08210F; border-color: var(--ok); }
+.opcao.errada { opacity: 1; border-color: #E3655C; background: rgba(227,101,92,.10); }
+.questao .ver { margin-top: 8px; }
+.comentario { margin-top: 10px; padding: 10px 12px; border-left: 3px solid var(--ciano); background: rgba(45,183,204,.07); border-radius: 0 10px 10px 0; font-family: var(--leitura); font-size: calc(14.5px * var(--tam)); line-height: 1.55; }
+
+/* ---------- rotas em grupos ---------- */
+.grupos-nav { margin-bottom: 4px; }
+.grupos-nav .chip { cursor: pointer; font: inherit; font-size: 13px; }
+.grupo-rotas { scroll-margin-top: 90px; margin-top: 22px; }
+.rota-desc { margin: 0 0 8px; font-size: 14px; color: var(--tinta2); line-height: 1.45; }
+
+/* ---------- instalar ---------- */
+.passos { margin: 6px 0 4px; padding-left: 22px; line-height: 1.6; }
+.passos li { margin: 4px 0; }
+.bloco h3 { font: 600 14px Poppins, sans-serif; color: var(--ciano2); margin: 14px 0 2px; }
+.bloco.destaque { border-color: var(--ouro2); box-shadow: 0 0 0 2px rgba(233,196,106,.25), var(--sombra); }
+.destaque-ok { border: 1px solid var(--ok); border-radius: 12px; padding: 10px 12px; }
+.bloco + .bloco { margin-top: 12px; }
+[hidden] { display: none !important; }

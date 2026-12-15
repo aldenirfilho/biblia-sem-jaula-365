@@ -8,6 +8,7 @@
   const CHAVE = 'bsj365.codice.v1';
   const FA = document.documentElement.dataset.fonteAcessivel || 'OpenDyslexic'; // fonte acessível disponível nesta hospedagem
   const ROTA_EMO = { historia: '📜', exausto: '🛌', injustica: '⚖️', metal: '🤘', jesus: '✝️', casal: '💍', rumo: '🧭', sabedoria: '🦉' };
+  const emoRota = r => (r && (r.emo || ROTA_EMO[r.id])) || '•';
   const main = document.getElementById('principal');
   let D = null, DIA = {}, SEM = {};
 
@@ -373,6 +374,154 @@
     });
   }
 
+  const GRUPOS = () => (D.meta && D.meta.gruposRotas) || { caminho: '🗺️ Rotas' };
+
+  /* ---------------- estudo ativo: flashcards, mnemônico e questões ---------------- */
+  // Tudo é montado a partir do próprio dia (texto bíblico, conceitos, sabedoria e missão): nada é inventado fora do plano.
+  const VAZIAS = new Set('aquelle aquella aquillo aquelles aquellas antes assim cousa cousas depois dizendo disse disseram elles ellas entre então estava estavam foram fosse havia mesmo muito nossa nosso outra outro porque porém quando quanto sendo seriam sobre tambem tinha todas todos vossa vosso vossos nossos suas seus porem tendo sejam sobre'.split(' '));
+  const rnd = semente => () => { semente = (semente * 1103515245 + 12345) & 0x7fffffff; return semente / 0x7fffffff; };
+  const embaralhar = (arr, r) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const outrosDias = (n, r, k, ok) => { const res = []; for (let t = 0; res.length < k && t < 800; t++) { const m = 1 + Math.floor(r() * 365); if (m !== n && !res.includes(m) && (!ok || ok(DIA[m]))) res.push(m); } return res; };
+  const palavrasDe = t => (t.match(/[A-Za-zÀ-ÿ]+/g) || []);
+  const semAcento = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const ehVogal = c => /[aeiouy]/i.test(semAcento(c));
+  const silaba = w => { let i = 0; while (i < w.length && !ehVogal(w[i])) i++; while (i < w.length && ehVogal(w[i])) i++; if (i < w.length && (ehVogal(w[0]) || i < 2)) i++; return w.slice(0, Math.max(1, i)); };
+  const chaveDe = t => palavrasDe(t).find(w => w.length > 2) || palavrasDe(t)[0] || t;
+  function lacunaDe(d, r) {
+    const cand = [];
+    d.r.forEach(p => p.v.forEach(([vn, vt]) => { if (vt.length >= 40 && vt.length <= 280) cand.push({ ref: p.ref.replace(/:.*/, '') + ':' + vn, texto: vt }); }));
+    if (!cand.length) d.r.forEach(p => p.v.forEach(([vn, vt]) => cand.push({ ref: p.ref.replace(/:.*/, '') + ':' + vn, texto: vt })));
+    const v = cand[Math.floor(r() * cand.length)];
+    const ws = palavrasDe(v.texto).filter(w => w.length >= 5 && !VAZIAS.has(w.toLowerCase()));
+    const palavra = ws.length ? ws.slice().sort((a, b) => b.length - a.length || a.localeCompare(b))[0] : palavrasDe(v.texto).sort((a, b) => b.length - a.length)[0];
+    const i = v.texto.indexOf(palavra);
+    return { ref: v.ref, texto: v.texto, palavra, antes: v.texto.slice(0, i), depois: v.texto.slice(i + palavra.length) };
+  }
+  function iscasDePalavra(n, alvo, r) {
+    const res = [], cap1 = /^[A-ZÀ-Ý]/.test(alvo), visto = new Set([semAcento(alvo.toLowerCase())]);
+    for (let t = 0; res.length < 3 && t < 900; t++) {
+      const d = DIA[1 + Math.floor(r() * 365)]; const p = d.r[Math.floor(r() * d.r.length)]; const v = p.v[Math.floor(r() * p.v.length)][1];
+      const tol = t < 300 ? 2 : t < 600 ? 4 : 99; // palavras muito longas ou raras: vai afrouxando a semelhança
+      const w = palavrasDe(v).find(x => Math.abs(x.length - alvo.length) <= tol && x.length >= 4 && (t >= 600 || /^[A-ZÀ-Ý]/.test(x) === cap1) && !VAZIAS.has(x.toLowerCase()) && !visto.has(semAcento(x.toLowerCase())));
+      if (w) { visto.add(semAcento(w.toLowerCase())); res.push(w); }
+    }
+    return res;
+  }
+  const ESTUDO = {};
+  function estudoDoDia(n) {
+    if (ESTUDO[n]) return ESTUDO[n];
+    const d = DIA[n], r = rnd(n * 7919 + 17), cl = lacunaDe(d, r);
+    const cards = d.c.map(([t, x]) => ({ f: `💡 O que significa o conceito <b>“${esc(t)}”</b>?`, v: `${esc(cap(x))}.`, s: `conceito do dia ${n}` }));
+    const sabP = d.sab.split(' '), meio = Math.max(2, Math.ceil(sabP.length / 2));
+    cards.push({ f: `📖 Complete o versículo <small>(${esc(cl.ref)})</small><br><i>“${esc(cl.antes)}<span class="lacuna">______</span>${esc(cl.depois)}”</i>`, v: `<b class="grande">${esc(cl.palavra)}</b><br><i>“${esc(cl.texto)}”</i>`, s: esc(cl.ref) + ' · Almeida 1911' });
+    cards.push({ f: `⚔️ Complete a palavra de sabedoria:<br><i>“${esc(sabP.slice(0, meio).join(' '))}…”</i>`, v: `<i>“${esc(d.sab)}”</i>`, s: 'palavra de sabedoria · conteúdo editorial' });
+    cards.push({ f: `🗺️ Qual é a leitura do dia <b>“${esc(d.t)}”</b>?`, v: `<b>${esc(d.l)}</b>`, s: `semana ${d.w} · ${esc(SEM[d.w].t)}` });
+    cards.push({ f: `🎯 Qual é a missão do dia ${n}?`, v: esc(d.mis), s: 'missão prática' });
+    // mnemônico
+    const chaves = d.c.map(([t]) => chaveDe(t));
+    const sigla = chaves.map(w => semAcento(w[0]).toUpperCase());
+    const codigo = chaves.map(w => silaba(w)).map(x => x[0].toUpperCase() + x.slice(1).toLowerCase());
+    const mnem = { sigla, codigo, chaves, conceitos: d.c };
+    // questões (5), cada uma com a resposta comentada logo abaixo
+    const qs = [];
+    const q = (enun, certo, iscas, coment) => { const ops = embaralhar([certo, ...iscas], r); qs.push({ enun, ops, certo: ops.indexOf(certo), coment }); };
+    const dl = outrosDias(n, r, 3, x => x.l !== d.l);
+    q(`📖 Qual é a leitura do dia ${n}, <b>“${esc(d.t)}”</b>?`, d.l, dl.map(m => DIA[m].l),
+      `O dia ${n} lê <b>${esc(d.l)}</b>. As outras opções são dos dias ${dl.map(m => `${m} (“${esc(DIA[m].t)}”)`).join(', ')}.`);
+    q(`✍️ Complete o versículo (${esc(cl.ref)}):<br><i>“${esc(cl.antes)}<span class="lacuna">______</span>${esc(cl.depois)}”</i>`, cl.palavra, iscasDePalavra(n, cl.palavra, r),
+      `O texto diz: <i>“${esc(cl.texto)}”</i> <small>(${esc(cl.ref)}, Almeida 1911, grafia original)</small>`);
+    const ic = Math.floor(r() * d.c.length), outrosC = d.c.filter((_, i) => i !== ic).map(c => c[0]);
+    const dc = outrosDias(n, r, 1)[0];
+    q(`💡 Qual conceito de hoje significa: <i>“${esc(cap(d.c[ic][1]))}”</i>?`, d.c[ic][0], [...outrosC, DIA[dc].c[0][0]],
+      `Os 3 conceitos do dia: ${d.c.map(([t, x]) => `<b>${esc(t)}</b> = ${esc(x)}`).join('; ')}. “${esc(DIA[dc].c[0][0])}” é do dia ${dc}.`);
+    const ds = outrosDias(n, r, 3);
+    q(`⚔️ Qual é a palavra de sabedoria do dia ${n}?`, d.sab, ds.map(m => DIA[m].sab),
+      `Hoje: <i>“${esc(d.sab)}”</i>. As outras frases são dos dias ${ds.join(', ')}.`);
+    const dm = outrosDias(n, r, 3);
+    q(`🎯 Qual missão prática fecha o dia <b>“${esc(d.t)}”</b>?`, d.mis, dm.map(m => DIA[m].mis),
+      `A missão de hoje: <b>${esc(d.mis)}</b> Ela traduz o tema em uma ação pequena e possível ainda hoje.`);
+    return (ESTUDO[n] = { cards, mnem, qs });
+  }
+
+  function htmlEstudo(n) {
+    const { cards, mnem, qs } = estudoDoDia(n), d = DIA[n];
+    const nota = E.quiz && E.quiz[n] != null ? ` · último resultado ${E.quiz[n]}/5` : '';
+    return `
+      <section class="codice estudo" id="sec-estudo" aria-labelledby="titulo-estudo">
+        <h2 class="rotulo" id="titulo-estudo">🧠 Fixar e testar</h2>
+        <div class="seg abas-estudo" role="tablist" aria-label="Ferramentas de estudo">
+          <button role="tab" data-tab="flash" aria-selected="true">🃏 Flashcards</button>
+          <button role="tab" data-tab="mnem" aria-selected="false">🔤 Mnemônico</button>
+          <button role="tab" data-tab="quiz" aria-selected="false">❓ Questões</button>
+        </div>
+        <div class="painel" data-painel="flash">
+          <div class="flash" id="flash" tabindex="0" role="button" aria-label="Cartão: toque para virar">
+            <div class="flash-frente"></div><div class="flash-verso"></div>
+          </div>
+          <div class="flash-nav">
+            <button class="btn peq" data-flash="-1" aria-label="Cartão anterior">◀</button>
+            <span id="flash-txt"></span>
+            <button class="btn peq" data-flash="virar">🔄 Virar</button>
+            <button class="btn peq" data-flash="1" aria-label="Próximo cartão">▶</button>
+          </div>
+        </div>
+        <div class="painel" data-painel="mnem" hidden>
+          <div class="mnem-codigo"><small>palavra-código</small><b>${mnem.codigo.map(esc).join('·')}</b></div>
+          <ul class="mnem-lista">${mnem.conceitos.map(([t, x], i) => `<li><span class="mnem-letra">${esc(mnem.sigla[i])}</span><span><b>${esc(t)}</b><small>${esc(x)}</small></span></li>`).join('')}</ul>
+          <p class="mnem-dica">🔗 <b>Corrente da memória:</b> imagine a cena de <b>${esc(d.t)}</b> e ligue as três ideias como numa história: ${mnem.conceitos.map(([t]) => `<b>${esc(t)}</b>`).join(' → ')} → termine fazendo a missão: <i>${esc(d.mis)}</i></p>
+          <p class="mnem-dica">📍 <b>Âncora:</b> <b>${esc(mnem.sigla.join('-'))}</b> = ${esc(d.l)} · Dia ${n} · Semana ${d.w}.</p>
+          <p class="mnem-dica">⚔️ <b>Frase-chave:</b> <i>“${esc(d.sab)}”</i></p>
+          <p class="aviso">🤓 Sigla e palavra-código saem das primeiras letras/sílabas dos 3 conceitos. Diga a palavra em voz alta 3 vezes: a voz ajuda a memória.</p>
+        </div>
+        <div class="painel" data-painel="quiz" hidden>
+          <p class="aviso">5 questões · toque numa opção ou em <b>👀 Ver resposta</b> — o comentário aparece logo abaixo.<span id="quiz-placar">${nota}</span></p>
+          <ol class="quiz">${qs.map((x, i) => `<li class="questao" data-q="${i}"><p class="enun">${x.enun}</p>
+            <div class="opcoes">${x.ops.map((o, j) => `<button class="opcao" data-o="${j}"><span class="letra">${'ABCD'[j]}</span><span>${esc(o)}</span></button>`).join('')}</div>
+            <button class="btn peq ver" data-ver>👀 Ver resposta</button>
+            <div class="comentario" hidden><b>Resposta: ${'ABCD'[x.certo]}.</b> ${x.coment}</div></li>`).join('')}</ol>
+        </div>
+      </section>`;
+  }
+
+  function ligarEstudo(n) {
+    const sec = document.getElementById('sec-estudo'); if (!sec) return;
+    const { cards, qs } = estudoDoDia(n);
+    sec.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+      sec.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+      sec.querySelectorAll('[data-painel]').forEach(p => { p.hidden = p.dataset.painel !== b.dataset.tab; });
+    }));
+    // flashcards
+    const fl = document.getElementById('flash'), ft = document.getElementById('flash-txt');
+    let i = 0;
+    const mostrar = () => { const c = cards[i]; fl.classList.remove('virado'); fl.querySelector('.flash-frente').innerHTML = `<span class="flash-tag">pergunta</span>${c.f}<small class="flash-toque">toque para ver a resposta</small>`; fl.querySelector('.flash-verso').innerHTML = `<span class="flash-tag">resposta</span>${c.v}<small>${c.s}</small>`; ft.textContent = `Cartão ${i + 1} de ${cards.length}`; };
+    const virar = () => fl.classList.toggle('virado');
+    fl.addEventListener('click', virar);
+    fl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); virar(); } });
+    sec.querySelectorAll('[data-flash]').forEach(b => b.addEventListener('click', () => {
+      const a = b.dataset.flash; if (a === 'virar') return virar();
+      i = (i + (+a) + cards.length) % cards.length; mostrar();
+    }));
+    mostrar();
+    // questões
+    const resp = {};
+    const fechar = (li, escolhida) => {
+      const k = +li.dataset.q, x = qs[k]; if (resp[k] !== undefined) return;
+      resp[k] = escolhida;
+      li.querySelectorAll('.opcao').forEach((o, j) => { o.disabled = true; if (j === x.certo) o.classList.add('certa'); else if (j === escolhida) o.classList.add('errada'); });
+      li.querySelector('[data-ver]').hidden = true;
+      const c = li.querySelector('.comentario'); c.hidden = false;
+      if (escolhida !== null) c.insertAdjacentHTML('afterbegin', escolhida === x.certo ? '✅ <b>Acertou!</b> ' : '❌ <b>Não foi dessa vez.</b> ');
+      const feitas = Object.keys(resp).length, ac = Object.keys(resp).filter(q => resp[q] === qs[q].certo).length;
+      const pl = document.getElementById('quiz-placar');
+      if (pl) pl.textContent = ` · ${feitas}/5 vistas · ${ac} acerto${ac === 1 ? '' : 's'}`;
+      if (feitas === qs.length && Object.values(resp).every(v => v !== null)) { E.quiz = E.quiz || {}; E.quiz[n] = ac; salvarLocal(); toast(ac === 5 ? '🏆 5 de 5! Gabaritou o dia' : `🧠 ${ac} de 5 · releia os comentários`); }
+    };
+    sec.querySelectorAll('.questao').forEach(li => {
+      li.querySelectorAll('.opcao').forEach(o => o.addEventListener('click', () => fechar(li, +o.dataset.o)));
+      li.querySelector('[data-ver]').addEventListener('click', () => fechar(li, null));
+    });
+  }
+
   /* ---------------- views ---------------- */
   function viewDia(n) {
     const d = DIA[n]; if (!d) return viewDia(1);
@@ -396,7 +545,7 @@
         <h2 class="rotulo">📖 Leitura</h2>
         ${passagens}
         <p class="dica-vs">✨ Toque num versículo para marcá-lo no seu caderno.</p>
-        <h2 class="rotulo">💡 3 conceitos</h2>
+        <h2 class="rotulo" id="sec-conceitos">💡 3 conceitos</h2>
         <div class="conceitos">${conceitos}</div>
         <figure class="sabedoria"><q>${esc(d.sab)}</q><small>⚔️ palavra de sabedoria · conteúdo editorial</small></figure>`;
     main.innerHTML = `
@@ -410,6 +559,10 @@
         <button class="btn peq" data-acao="fonte" aria-pressed="${E.fonte === 'dislexia'}">🔤 ${E.fonte === 'dislexia' ? FA : 'Lora'}</button>
         <button class="btn peq" data-acao="tema" aria-label="Cor do app: trocar entre claro e escuro">🎨 Cor: ${E.tema === 'pergaminho' ? '☀️ Clara' : '🌙 Escura'}</button>
       </div>
+      <nav class="trilha" aria-label="Etapas do dia">
+        <button data-ir="titulo-dia">📖 Ler</button><button data-ir="sec-conceitos">💡 Conceitos</button><button data-ir="sec-estudo" data-tab-ir="flash">🃏 Fixar</button><button data-ir="sec-estudo" data-tab-ir="quiz">❓ Testar</button><button data-ir="missao-dia">🎯 Agir</button><button data-ir="nota">✍️ Anotar</button>
+      </nav>
+      ${instalado() || E.semDica ? '' : `<div class="dica-instalar"><a href="#/instalar">📲 <b>Instale no iPhone e no Mac</b> — abre como app, em tela cheia e sem internet</a><button class="fechar" data-acao="sem-dica" aria-label="Fechar aviso">✕</button></div>`}
       <article class="codice folio" aria-labelledby="titulo-dia">
         <header class="folio-cabeca">
           <div class="medalha${feito ? ' feito' : ''}"><small>DIA</small><b>${n}</b></div>
@@ -426,7 +579,8 @@
           <span id="pag-txt" aria-live="polite">Página 1</span>
           <button class="btn" data-pag="1" aria-label="Próxima página">▶</button>
         </div>` : leitura}
-        <label class="missao"><input type="checkbox" id="missao" ${on(E.missoes, n) ? 'checked' : ''}><span><b>🎯 Missão do dia</b><span>${esc(d.mis)}</span></span></label>
+        ${htmlEstudo(n)}
+        <label class="missao" id="missao-dia"><input type="checkbox" id="missao" ${on(E.missoes, n) ? 'checked' : ''}><span><b>🎯 Missão do dia</b><span>${esc(d.mis)}</span></span></label>
         <section class="nota">
           <h2 class="rotulo">✍️ Minha nota <span class="sr">do dia ${n}</span></h2>
           <textarea id="nota" placeholder="1 linha basta…" aria-label="Minha nota do dia ${n}">${esc(E.notas[n] || '')}</textarea>
@@ -477,6 +631,16 @@
       toast(E.modo === 'codice' ? '📖 Códice: folheie as páginas' : '📜 Pergaminho: role para ler');
     }));
     if (codice) montarLivro(n);
+    ligarEstudo(n);
+    main.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', () => {
+      let alvo = document.getElementById(b.dataset.ir);
+      if (b.dataset.ir === 'sec-conceitos' && codice && LIVRO) { const L = LIVRO, l = document.getElementById('livro'); const x = alvo.getBoundingClientRect().left - l.getBoundingClientRect().left; L.ir(L.pag + Math.floor(x / L.passo)); alvo = l; }
+      if (b.dataset.ir === 'titulo-dia' && codice && LIVRO) LIVRO.ir(0);
+      if (b.dataset.tabIr) document.querySelector(`[data-tab="${b.dataset.tabIr}"]`)?.click();
+      const topo = (document.querySelector('.topo') || {}).offsetHeight || 64;
+      if (alvo) scrollTo({ top: scrollY + alvo.getBoundingClientRect().top - topo - 12, behavior: 'smooth' });
+    }));
+    main.querySelector('[data-acao="sem-dica"]')?.addEventListener('click', () => { E.semDica = 1; salvarLocal(); main.querySelector('.dica-instalar')?.remove(); });
     ligarAjustes();
   }
 
@@ -632,7 +796,7 @@
       <p class="aviso">✅ ${k} de ${s.d.length} dias concluídos</p>
       <h2 class="rotulo">✅ Checklist da semana</h2>
       <ul class="lista-dias">${s.d.map(linhaDia).join('')}</ul>
-      ${rotas.length ? `<h2 class="rotulo">🧭 Também faz parte das rotas</h2><div class="chips">${rotas.map(r => `<a class="chip" href="#/rota/${r.id}">${ROTA_EMO[r.id] || '•'} ${esc(r.title)}</a>`).join('')}</div>` : ''}
+      ${rotas.length ? `<h2 class="rotulo">🧭 Também faz parte das rotas</h2><div class="chips">${rotas.map(r => `<a class="chip" href="#/rota/${r.id}">${emoRota(r)} ${esc(r.title)}</a>`).join('')}</div>` : ''}
       <div class="acoes"><a class="btn ouro" href="#/dia/${s.d.find(i => !on(E.feitos, i)) || s.d[0]}">📖 Ler agora</a><a class="btn" href="${pdfSemana(n)}" target="_blank" rel="noopener">📄 PDF da semana ${n}</a></div>
       <div class="nav-dias">${n > 1 ? `<a class="btn" href="#/semana/${n - 1}">◀ Semana ${n - 1}</a>` : ''}${n < 53 ? `<a class="btn" href="#/semana/${n + 1}">Semana ${n + 1} ▶</a>` : ''}</div>`;
   }
@@ -641,14 +805,19 @@
     main.innerHTML = `
       <p class="kicker">Escolha pelo momento</p>
       <h1 class="titulo-sec">🧭 Rotas temáticas</h1>
-      <p class="sub-sec">Oito caminhos pelo mesmo códice — para o dia que você está vivendo.</p>
-      <div class="rotas">${D.rotas.map(r => {
-        const dias = r.weekNumbers.flatMap(w => SEM[w].d), ok = dias.filter(i => on(E.feitos, i)).length;
-        return `<article class="codice rota"><span class="emo" aria-hidden="true">${ROTA_EMO[r.id] || '•'}</span><h2>${esc(r.title)}</h2>
+      <p class="sub-sec">${D.rotas.length} caminhos pelo mesmo códice, em ${Object.keys(GRUPOS()).length} grupos — para o dia que você está vivendo.</p>
+      <nav class="chips grupos-nav" aria-label="Grupos de rotas">${Object.entries(GRUPOS()).map(([g, t]) => `<button class="chip" data-grupo="${g}">${esc(t)}</button>`).join('')}</nav>
+      ${Object.entries(GRUPOS()).map(([g, t]) => {
+        const lista = D.rotas.filter(r => (r.g || 'caminho') === g); if (!lista.length) return '';
+        return `<h2 class="rotulo grupo-rotas" id="grupo-${g}">${esc(t)}</h2><div class="rotas">${lista.map(r => {
+          const dias = r.weekNumbers.flatMap(w => SEM[w].d), ok = dias.filter(i => on(E.feitos, i)).length;
+          return `<article class="codice rota"><span class="emo" aria-hidden="true">${emoRota(r)}</span><h2>${esc(r.title)}</h2>
+          ${r.d ? `<p class="rota-desc">${esc(r.d)}</p>` : ''}
           <div class="barra" aria-hidden="true"><i style="width:${(ok / dias.length * 100).toFixed(0)}%"></i></div>
           <p class="aviso">${r.weekNumbers.length} semanas · ${ok}/${dias.length} dias</p>
-          <a class="btn peq" href="#/rota/${r.id}">Abrir a rota →</a></article>`;
-      }).join('')}</div>`;
+          <a class="btn peq" href="#/rota/${r.id}">Abrir a rota →</a></article>`; }).join('')}</div>`;
+      }).join('')}`;
+    main.querySelectorAll('[data-grupo]').forEach(b => b.addEventListener('click', () => document.getElementById('grupo-' + b.dataset.grupo)?.scrollIntoView({ behavior: 'smooth', block: 'start' })));
   }
 
   function viewRota(id) {
@@ -656,7 +825,8 @@
     const prox = r.weekNumbers.flatMap(w => SEM[w].d).find(i => !on(E.feitos, i));
     main.innerHTML = `
       <p class="kicker">Rota temática</p>
-      <h1 class="titulo-sec">${ROTA_EMO[r.id] || '•'} ${esc(r.title)}</h1>
+      <h1 class="titulo-sec">${emoRota(r)} ${esc(r.title)}</h1>
+      ${r.d ? `<p class="sub-sec">${esc(r.d)}</p>` : ''}
       <div class="acoes">${prox ? `<a class="btn ouro" href="#/dia/${prox}">📖 Próximo dia da rota: ${prox}</a>` : '<span class="aviso">🏆 Rota completa!</span>'}<a class="btn" href="#/rotas">◀ Todas as rotas</a></div>
       <hr class="filete">
       <div class="semanas">${r.weekNumbers.map(w => { const s = SEM[w], k = feitosSemana(w);
@@ -753,7 +923,7 @@
         <div class="acoes"><a class="btn ouro" href="https://aldenirfilho.github.io/realmetaverso/biblia365/"${NO_PAGES ? '' : ' target="_blank" rel="noopener"'}>🔮 Abrir o portal</a><a class="btn" href="https://aldenirfilho.github.io/realmetaverso/codice/#mesa"${NO_PAGES ? '' : ' target="_blank" rel="noopener"'}>🪑 Mesa das Mensagens</a></div></section>
       <section class="codice bloco"><h2>📲 Instalar como app</h2>
         <p class="aviso"><b>iPhone/iPad:</b> Safari → Compartilhar → <i>Adicionar à Tela de Início</i>. <b>Mac:</b> Safari → Arquivo → <i>Adicionar ao Dock</i>. <b>Android/Chrome:</b> menu ⋮ → <i>Instalar app</i>. Depois da primeira abertura, funciona sem internet.</p>
-        ${instalar ? '<div class="acoes"><button class="btn ouro" id="instalar">📲 Instalar agora</button></div>' : ''}
+        <div class="acoes"><a class="btn ouro" href="#/instalar">📲 Passo a passo para iPhone e Mac</a></div>
         <div class="acoes"><a class="btn" href="${PDF_VOLUME}" target="_blank" rel="noopener">📚 PDF completo (439 páginas)</a></div></section>`;
     main.querySelectorAll('[data-pref]').forEach(b => b.addEventListener('click', () => { const p = b.dataset.pref; E[p] = p === 'tam' ? +b.dataset.v : b.dataset.v; salvarLocal(); aplicarPrefs(); render(); }));
     // ---- sincronização ----
@@ -821,11 +991,47 @@
   }
 
   /* ---------------- roteador ---------------- */
+  function instalado() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+  function viewInstalar() {
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const mac = !ios && /Macintosh|Mac OS X/.test(ua);
+    const safari = /Safari/.test(ua) && !/Chrome|CriOS|Edg|FxiOS|Firefox/.test(ua);
+    const passosIphone = `<section class="codice bloco${ios ? ' destaque' : ''}"><h2>📱 iPhone / iPad</h2>
+        <ol class="passos"><li>Abra <b>este endereço no Safari</b>${NO_PAGES ? '' : ` (<a href="${APP_GITHUB}">${APP_GITHUB.replace('https://', '')}</a>)`}.</li>
+        <li>Toque em <b>Compartilhar</b> <span class="icone">⬆️</span> (quadrado com seta, na barra de baixo).</li>
+        <li>Role e toque em <b>“Adicionar à Tela de Início”</b> ➕.</li>
+        <li>Deixe ligado <b>“Abrir como app da Web”</b> e toque em <b>Adicionar</b>.</li>
+        <li>Pronto: o ícone <b>Sem Jaula 365</b> aparece na tela, abre em tela cheia e funciona sem internet. 🎉</li></ol>
+        <p class="aviso">No iPhone com iOS 16.4 ou mais novo, o Chrome também mostra “Adicionar à Tela de Início” no botão Compartilhar.</p></section>`;
+    const passosMac = `<section class="codice bloco${mac ? ' destaque' : ''}"><h2>💻 Mac</h2>
+        <h3>🧭 Safari (macOS Sonoma ou mais novo)</h3>
+        <ol class="passos"><li>Abra <b>este endereço no Safari</b>${NO_PAGES ? '' : ` (<a href="${APP_GITHUB}">${APP_GITHUB.replace('https://', '')}</a>)`}.</li>
+        <li>Menu <b>Arquivo → “Adicionar ao Dock…”</b> (ou o botão Compartilhar ⬆️ → Adicionar ao Dock).</li>
+        <li>Confirme o nome e clique em <b>Adicionar</b>. O app fica no <b>Dock</b> e na pasta <b>Aplicativos</b>. 🎉</li></ol>
+        <h3>🌐 Chrome ou Edge</h3>
+        <ol class="passos"><li>Clique no ícone <b>Instalar</b> 🖥️⬇️ no fim da barra de endereço,</li>
+        <li>ou no menu <b>⋮ → Transmitir, salvar e compartilhar → Instalar página como app</b>.</li></ol></section>`;
+    main.innerHTML = `
+      <p class="kicker">Levar o códice com você</p>
+      <h1 class="titulo-sec">📲 Instalar no iPhone e no Mac</h1>
+      ${instalado() ? '<p class="aviso destaque-ok">✅ Você já está usando o app instalado neste aparelho.</p>' : ''}
+      ${!NO_PAGES ? `<p class="aviso">⚠️ Esta cópia roda dentro do claude.ai e não instala. Abra o endereço do app para instalar: <a class="btn peq ouro" href="${APP_GITHUB}" target="_blank" rel="noopener">🌐 Abrir o app no GitHub</a></p>` : ''}
+      ${instalar ? '<div class="acoes"><button class="btn ouro grande" id="instalar-ja">📲 Instalar agora</button></div>' : ''}
+      ${ios || !mac ? passosIphone + passosMac : passosMac + passosIphone}
+      <section class="codice bloco"><h2>💡 Bom saber</h2>
+        <ul class="passos"><li>🔁 Instalado no iPhone e no Mac, use <a href="#/sincronizar">☁️ Continuar em outro aparelho</a> para o progresso andar junto.</li>
+        <li>📴 Depois de abrir uma vez com internet, a leitura funciona offline.</li>
+        <li>🆕 Quando houver novidade, o app se atualiza sozinho; se não aparecer, feche e abra de novo.</li>
+        ${safari || ios ? '' : '<li>🧭 No iPhone, use o Safari para instalar; no Mac, Safari ou Chrome.</li>'}</ul></section>
+      <div class="acoes"><a class="btn" href="#/hoje">📖 Voltar à leitura</a></div>`;
+    document.getElementById('instalar-ja')?.addEventListener('click', async () => { if (!instalar) return; instalar.prompt(); try { await instalar.userChoice; } catch (e) { /* ignora */ } instalar = null; render(); });
+  }
+
   function render() {
     const h = location.hash.replace(/^#\/?/, '');
     const [rota, resto] = h.split('/');
     const [base, qs] = (rota || 'hoje').split('?');
-    const aba = { hoje: 'hoje', dia: 'hoje', plano: 'plano', semana: 'plano', rotas: 'rotas', rota: 'rotas', busca: 'busca', caderno: 'caderno', sincronizar: 'caderno', importar: 'caderno' }[base] || 'hoje';
+    const aba = { hoje: 'hoje', dia: 'hoje', plano: 'plano', semana: 'plano', rotas: 'rotas', rota: 'rotas', busca: 'busca', caderno: 'caderno', sincronizar: 'caderno', importar: 'caderno', instalar: 'caderno' }[base] || 'hoje';
     document.querySelectorAll('.abas a').forEach(a => { if (a.dataset.aba === aba) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (base === 'dia') viewDia(Math.min(365, Math.max(1, parseInt(resto, 10) || 1)));
     else if (base === 'plano') viewPlano();
@@ -836,6 +1042,7 @@
     else if (base === 'caderno') viewCaderno();
     else if (base === 'sincronizar') { viewCaderno(); const sec = document.getElementById('sec-sync'); if (sec) setTimeout(() => sec.scrollIntoView({ block: 'start' }), 60); }
     else if (base === 'importar') viewImportar(resto);
+    else if (base === 'instalar') viewInstalar();
     else viewDia(E.atual || 1);
     const t = { hoje: `Dia ${E.atual}`, plano: 'Plano', rotas: 'Rotas', busca: 'Busca', caderno: 'Caderno' }[aba];
     document.title = `${t} · Bíblia Sem Jaula 365`;
@@ -844,6 +1051,7 @@
 
   let instalar = null;
   window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); instalar = ev; });
+  window.addEventListener('appinstalled', () => { instalar = null; toast('📲 App instalado!'); });
 
   fetch('data/estudo.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => {
     D = j; D.dias.forEach(d => { DIA[d.n] = d; }); D.semanas.forEach(s => { SEM[s.n] = s; });

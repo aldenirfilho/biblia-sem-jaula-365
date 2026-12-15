@@ -6,7 +6,8 @@
   "start_url": "./#/hoje",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
+  "id": "./",
   "background_color": "#0B0F14",
   "theme_color": "#0E1217",
   "icons": [
