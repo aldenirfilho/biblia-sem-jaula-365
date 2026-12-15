@@ -72,6 +72,7 @@ const done = (e, k) => (+((e.feitos || {})[k]) || 0) > 0;
   await pa.click('[data-acao="concluir"]'); await espera(900);
   ok(pa.url().endsWith('#/dia/2'), 'iPhone concluiu Dia 1 → foi para o Dia 2');
   await pa.fill('#nota', 'Nota do iPhone no dia 2'); await espera(700);
+  if (await pa.$('#b360 .pena[data-p="es"]')) await pa.click('#b360 .pena[data-p="es"]'); // com a Barra 360X, a ★ é que guarda o versículo
   await pa.click('.vs >> nth=1'); // marca versículo
   await espera(3200);
   let r = remoto();

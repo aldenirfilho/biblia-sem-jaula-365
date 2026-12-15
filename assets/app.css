@@ -360,3 +360,8 @@ mark { background: var(--marca); color: inherit; border-radius: 3px; padding: 0 
 .destaque-ok { border: 1px solid var(--ok); border-radius: 12px; padding: 10px 12px; }
 .bloco + .bloco { margin-top: 12px; }
 [hidden] { display: none !important; }
+
+/* ---------- Barra 360X no app (15/12/2026) ---------- */
+/* no celular, a barra 360X fica presa no topo e o cabeçalho do app rola junto com a página (sobra tela para ler) */
+@media (max-width: 899px) { html:has(#b360) .topo { position: relative; } }
+.vs mark.b360-hl { padding: 0; }

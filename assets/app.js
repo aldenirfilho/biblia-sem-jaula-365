@@ -41,10 +41,26 @@
     document.documentElement.dataset.fonte = E.fonte;
     document.documentElement.dataset.modo = E.modo === 'codice' ? 'codice' : 'pergaminho';
     document.documentElement.style.setProperty('--tam', E.tam);
+    document.documentElement.classList.toggle('b360-claro', E.tema === 'pergaminho'); // a Barra 360X acompanha a cor do app
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = E.tema === 'pergaminho' ? '#EDE4CF' : '#0E1217';
   };
   aplicarPrefs();
+
+  /* ---------------- Barra 360X (barra de ferramentas do Projeto 360X) ---------------- */
+  // A barra mora em assets/barra-360x/. Aqui o app empresta a ela: a chave dos destaques (um caderno por dia),
+  // a fonte, o tamanho da letra e a cor, para não haver dois controles brigando.
+  const temBarra = () => !!document.getElementById('b360');
+  const barraP = () => { try { return JSON.parse(localStorage.getItem('barra360:prefs')) || {}; } catch (e) { return {}; } };
+  // altura do que fica preso no topo (barra 360X + cabeçalho do app, quando ele é fixo)
+  const alturaFixa = () => { let h = 0; const b = document.getElementById('b360'); if (b) h += b.offsetHeight; const t = document.querySelector('.topo'); if (t && getComputedStyle(t).position === 'sticky') h += t.offsetHeight; return h || 64; };
+  window.B360_APP = {
+    chave: () => { const h = location.hash.replace(/^#\/?/, ''); const [r, x] = h.split('/'); return (!r || r === 'hoje' || r === 'dia') ? 'dia/' + (r === 'dia' ? (parseInt(x, 10) || 1) : E.atual) : h.split('?')[0]; },
+    dys: () => { E.fonte = E.fonte === 'dislexia' ? 'lora' : 'dislexia'; salvarLocal(); aplicarPrefs(); render(); return E.fonte === 'dislexia' ? '🔤 OpenDyslexic na leitura' : '🔤 Lora na leitura'; },
+    menos: () => { E.tam = Math.max(0.85, +(E.tam - 0.1).toFixed(2)); salvarLocal(); aplicarPrefs(); if (LIVRO && LIVRO.medir) LIVRO.medir(); return 'Letra ' + Math.round(E.tam * 100) + '%'; },
+    mais: () => { E.tam = Math.min(1.6, +(E.tam + 0.1).toFixed(2)); salvarLocal(); aplicarPrefs(); if (LIVRO && LIVRO.medir) LIVRO.medir(); return 'Letra ' + Math.round(E.tam * 100) + '%'; },
+    tema: () => { E.tema = E.tema === 'pergaminho' ? 'codice' : 'pergaminho'; salvarLocal(); aplicarPrefs(); render(); return E.tema === 'pergaminho' ? '☀️ Cor clara' : '🌙 Cor escura'; }
+  };
 
   /* ---------------- utilidades ---------------- */
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -535,7 +551,7 @@
         let corpo = esc(vt), num = `<span class="vn">${vn}</span>`;
         if (primeira && vi === 0 && /^[A-Za-zÀ-ÿ]/.test(vt)) { corpo = `<span class="capitular" aria-hidden="true">${esc(vt[0])}</span><span class="sr">${esc(vt[0])}</span>${esc(vt.slice(1))}`; num = ''; }
         primeira = false;
-        return `<span class="vs${on(E.marcas, k) ? ' marcado' : ''}" data-k="${k}" tabindex="0" role="button" aria-pressed="${on(E.marcas, k)}">${num}${corpo}</span> `;
+        return `<span class="vs${on(E.marcas, k) ? ' marcado' : ''}" data-k="${k}" tabindex="0" role="button" data-b360-ok aria-pressed="${on(E.marcas, k)}">${num}${corpo}</span> `;
       }).join('');
       return `<div class="passagem"><h3>${esc(r.ref)}</h3><p class="texto">${txt}</p></div>`;
     }).join('');
@@ -544,7 +560,7 @@
     const leitura = `
         <h2 class="rotulo">📖 Leitura</h2>
         ${passagens}
-        <p class="dica-vs">✨ Toque num versículo para marcá-lo no seu caderno.</p>
+        <p class="dica-vs">${temBarra() ? '🖍️ Use o marca-texto da Barra 360X lá em cima. Com a <b>★ estrela</b>, o versículo também vai para os ⭐ marcados do caderno.' : '✨ Toque num versículo para marcá-lo no seu caderno.'}</p>
         <h2 class="rotulo" id="sec-conceitos">💡 3 conceitos</h2>
         <div class="conceitos">${conceitos}</div>
         <figure class="sabedoria"><q>${esc(d.sab)}</q><small>⚔️ palavra de sabedoria · conteúdo editorial</small></figure>`;
@@ -553,12 +569,12 @@
         <div class="seg"><button data-modo="pergaminho" aria-pressed="${!codice}" title="Rolo contínuo: role a tela para ler">📜 Pergaminho</button><button data-modo="codice" aria-pressed="${codice}" title="Livro em páginas: folheie para ler">📖 Códice</button></div>
         <small>${codice ? 'Livro em páginas · folheie ◀ ▶ ou deslize' : 'Rolo contínuo · role para ler'}</small>
       </div>
-      <div class="ajustes" role="group" aria-label="Ajustes de leitura">
+      ${temBarra() ? '' : `<div class="ajustes" role="group" aria-label="Ajustes de leitura">
         <button class="btn peq" data-acao="menor" aria-label="Diminuir letra">A−</button>
         <button class="btn peq" data-acao="maior" aria-label="Aumentar letra">A+</button>
         <button class="btn peq" data-acao="fonte" aria-pressed="${E.fonte === 'dislexia'}">🔤 ${E.fonte === 'dislexia' ? FA : 'Lora'}</button>
         <button class="btn peq" data-acao="tema" aria-label="Cor do app: trocar entre claro e escuro">🎨 Cor: ${E.tema === 'pergaminho' ? '☀️ Clara' : '🌙 Escura'}</button>
-      </div>
+      </div>`}
       <nav class="trilha" aria-label="Etapas do dia">
         <button data-ir="titulo-dia">📖 Ler</button><button data-ir="sec-conceitos">💡 Conceitos</button><button data-ir="sec-estudo" data-tab-ir="flash">🃏 Fixar</button><button data-ir="sec-estudo" data-tab-ir="quiz">❓ Testar</button><button data-ir="missao-dia">🎯 Agir</button><button data-ir="nota">✍️ Anotar</button>
       </nav>
@@ -598,7 +614,9 @@
       </article>`;
     // eventos
     main.querySelectorAll('.vs').forEach(el => {
-      const marcarVs = () => {
+      const marcarVs = ev => {
+        // com a Barra 360X: as cores do marca-texto ficam com a barra; a ★ (estrela) também guarda o versículo nos ⭐ do caderno
+        if (ev && ev.type === 'click' && temBarra()) { const bp = barraP(); if (bp.pena === 'x' || (bp.modo !== 'sel' && bp.pena !== 'es')) return; }
         const k = el.dataset.k, liga = !on(E.marcas, k);
         alternar(E.marcas, k, liga);
         el.classList.toggle('marcado', liga); el.setAttribute('aria-pressed', String(liga)); salvar();
@@ -637,7 +655,7 @@
       if (b.dataset.ir === 'sec-conceitos' && codice && LIVRO) { const L = LIVRO, l = document.getElementById('livro'); const x = alvo.getBoundingClientRect().left - l.getBoundingClientRect().left; L.ir(L.pag + Math.floor(x / L.passo)); alvo = l; }
       if (b.dataset.ir === 'titulo-dia' && codice && LIVRO) LIVRO.ir(0);
       if (b.dataset.tabIr) document.querySelector(`[data-tab="${b.dataset.tabIr}"]`)?.click();
-      const topo = (document.querySelector('.topo') || {}).offsetHeight || 64;
+      const topo = alturaFixa();
       if (alvo) scrollTo({ top: scrollY + alvo.getBoundingClientRect().top - topo - 12, behavior: 'smooth' });
     }));
     main.querySelector('[data-acao="sem-dica"]')?.addEventListener('click', () => { E.semDica = 1; salvarLocal(); main.querySelector('.dica-instalar')?.remove(); });
@@ -657,8 +675,8 @@
       if (LIVRO !== L || !livro.isConnected) return;
       const G = 36, W = miolo.clientWidth;
       const nav = innerWidth >= 900 ? 0 : (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 64);
-      const topo = (document.querySelector('.topo') || {}).offsetHeight || 64;
-      const H = Math.max(320, Math.min(1100, innerHeight - topo - nav - 92)); // a página inteira + os botões de folhear cabem na tela
+      const topo = alturaFixa();
+      const H = Math.max(300, Math.min(1100, innerHeight - topo - nav - 92)); // a página inteira + os botões de folhear cabem na tela
       L.porVista = W >= 760 ? 2 : 1;
       const colW = (W - G * (L.porVista - 1)) / L.porVista;
       livro.style.height = H + 'px';
@@ -692,7 +710,7 @@
     };
     // ao folhear, deixa a página inteira à vista (logo abaixo do cabeçalho)
     const enquadrar = () => {
-      const topo = (document.querySelector('.topo') || {}).offsetHeight || 64, r = livro.getBoundingClientRect();
+      const topo = alturaFixa(), r = livro.getBoundingClientRect();
       const fim = main.querySelector('.folhear').getBoundingClientRect().bottom;
       const nav = innerWidth >= 900 ? 0 : (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 64);
       if (r.top < topo || fim > innerHeight - nav) scrollTo({ top: scrollY + r.top - topo - 8, behavior: 'smooth' });

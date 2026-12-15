@@ -4,13 +4,18 @@
  *  comemorações do Agente Códice 360X. Tudo fica salvo só neste aparelho (localStorage).
  *  Uso: <script src="assets/barra-360x/barra-360x.js" defer></script>
  *  Opcional no <script>: data-titulo="Nome do site" data-conteudo="main" data-app="../../realmetaverso/codice-360x/"
+ *  Apps de uma página só (SPA): data-spa="1" guarda os destaques por rota (#/…) ou pela chave que o app der em
+ *  window.B360_APP.chave(); data-app-prefs="1" deixa fonte, tamanho e tema com o app (window.B360_APP.dys/menos/mais/tema).
+ *  Elementos com role=button que aceitam marca-texto: atributo data-b360-ok.
  */
 (function(){'use strict';
 if(window.__barra360)return;window.__barra360=1;
 const SCR=document.currentScript||[...document.scripts].find(s=>/barra-360x\.js/.test(s.src));
 const BASE=SCR&&SCR.src?new URL('.',SCR.src).href:'';
-const CFG={titulo:(SCR&&SCR.dataset.titulo)||'',conteudo:(SCR&&SCR.dataset.conteudo)||'',app:(SCR&&SCR.dataset.app)||'https://aldenirfilho.github.io/realmetaverso/codice-360x/'};
-const LS='barra360:',PG=location.pathname.replace(/index\.html?$/,'');
+const CFG={titulo:(SCR&&SCR.dataset.titulo)||'',conteudo:(SCR&&SCR.dataset.conteudo)||'',app:(SCR&&SCR.dataset.app)||'https://aldenirfilho.github.io/realmetaverso/codice-360x/',spa:!!(SCR&&SCR.dataset.spa),appPrefs:!!(SCR&&SCR.dataset.appPrefs)};
+const APP=()=>window.B360_APP||{};
+const chave=()=>{const b=location.pathname.replace(/index\.html?$/,'');if(!CFG.spa)return b;let k='';try{k=APP().chave&&APP().chave()}catch(e){}return b+'#'+(k||location.hash.replace(/^#\/?/,'').split('?')[0]||'inicio')};
+const LS='barra360:';let PG=chave();
 const get=(k,d)=>{try{const v=localStorage.getItem(LS+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const set=(k,v)=>{try{localStorage.setItem(LS+k,JSON.stringify(v))}catch(e){}};
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -111,10 +116,11 @@ const t=document.createElement('div');t.id='b360t';t.setAttribute('role','status
 const c=document.createElement('div');c.id='b360c';c.setAttribute('role','status');c.setAttribute('aria-live','polite');document.body.appendChild(c);
 /* blocos destacáveis */
 const FORA='#b360,#b360f,header,nav,footer,form,button,select,textarea,input,script,style,noscript,svg,[contenteditable],[aria-hidden="true"],.b360-nao';
-let i=0;const numera=()=>{let novos=0;$$('p,li,h1,h2,h3,h4,td,th,blockquote,figcaption,dd,dt',raiz).forEach(el=>{if(el.dataset.b360||el.closest(FORA)||el.querySelector('p,li,div,table,ul,ol,blockquote'))return;if(!el.textContent.trim())return;el.dataset.b360='b'+(i++);novos++});return novos};numera();
+let i=0;const numera=()=>{if(CFG.spa){const L=$$('p,li,h1,h2,h3,h4,td,th,blockquote,figcaption,dd,dt',raiz).filter(el=>!el.closest(FORA)&&!el.querySelector('p,li,div,table,ul,ol,blockquote')&&el.textContent.trim());const S=new Set(L);let mud=0;$$('[data-b360]',raiz).forEach(el=>{if(!S.has(el)){delete el.dataset.b360;mud=1}});L.forEach((el,k)=>{if(el.dataset.b360!=='b'+k){el.dataset.b360='b'+k;mud=1}});return mud}let novos=0;$$('p,li,h1,h2,h3,h4,td,th,blockquote,figcaption,dd,dt',raiz).forEach(el=>{if(el.dataset.b360||el.closest(FORA)||el.querySelector('p,li,div,table,ul,ol,blockquote'))return;if(!el.textContent.trim())return;el.dataset.b360='b'+(i++);novos++});return novos};numera();
 /* páginas que montam o texto depois (apps): numera o que chegar e reaplica os destaques */
 let obT;const ob=new MutationObserver(()=>{if(pausa)return;clearTimeout(obT);obT=setTimeout(()=>{if(numera())aplicaTodos()},700)});ob.observe(raiz,{childList:true,subtree:true});
 aplicaTodos();pinta();conta();prog();
+if(CFG.spa)addEventListener('hashchange',()=>setTimeout(()=>{const k=chave();if(k===PG)return;PG=k;HL=get('hl:'+PG,[]);PILHA=[];numera();aplicaTodos();conta();prog()},60));
 fixos=$$('body *').filter(el=>{if(el.closest('#b360,#b360f,#b360t,#b360c'))return false;const c=getComputedStyle(el);return(c.position==='sticky'||c.position==='fixed')&&parseFloat(c.top)<=4&&c.bottom!=='0px'&&el.offsetHeight<220});ajusta();addEventListener('resize',ajusta);
 }
 let fixos=[];function ajusta(){const b=$('#b360');if(!b)return;const h=b.offsetHeight;fixos.forEach(el=>{el.style.top=h+'px'})}
@@ -123,7 +129,7 @@ const DICAS={sel:'✋ Selecione um trecho com o dedo ou o mouse: ele recebe a co
 function pinta(){const b=document.body,h=document.documentElement;b.classList.remove('b360-sel','b360-frase','b360-par');b.classList.add('b360-'+P.modo);
  $$('#b360 [data-m]').forEach(x=>x.setAttribute('aria-checked',x.dataset.m===P.modo));$$('#b360 [data-p]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.p===P.pena));
  $('#b360 [data-a=dica]').textContent=P.pena==='x'?DICAS.x:DICAS[P.modo]+' · '+(CORES[P.pena]||'');
- h.classList.toggle('b360-dys',!!P.dys);h.classList.toggle('b360-esc',P.tema==='esc');h.classList.toggle('b360-claro',P.tema==='claro');h.style.setProperty('--b360z',P.z);
+ if(CFG.appPrefs){h.classList.toggle('b360-dys',false);h.classList.toggle('b360-esc',false);h.style.setProperty('--b360z',1)}else{h.classList.toggle('b360-dys',!!P.dys);h.classList.toggle('b360-esc',P.tema==='esc');h.classList.toggle('b360-claro',P.tema==='claro');h.style.setProperty('--b360z',P.z)}
  $('#b360').classList.toggle('min',!!P.min);$('#b360 [data-a=min]').textContent=P.min?'▾':'▴';set('prefs',P);ajusta()}
 const conta=()=>{const e=$('#b360 [data-a=conta]');if(e)e.textContent=HL.length};
 function prog(){const h=document.documentElement.scrollHeight-innerHeight;const e=$('#b360 .prog');if(e)e.style.width=(h>0?Math.min(100,scrollY/h*100):100)+'%';
@@ -149,7 +155,7 @@ function offset(el,x,y){let r=null;if(document.caretRangeFromPoint)r=document.ca
 function frase(tx,p){let a=p,b=p;const F=/[.!?…]/;while(a>0&&!(F.test(tx[a-1])&&/\s/.test(tx[a]||' ')))a--;while(b<tx.length&&!(F.test(tx[b])&&(b+1>=tx.length||/[\s"”’)]/.test(tx[b+1]))))b++;if(b<tx.length)b++;while(b<tx.length&&/["”’)]/.test(tx[b]))b++;while(a<b&&/\s/.test(tx[a]))a++;while(b>a&&/\s/.test(tx[b-1]))b--;return[a,b]}
 document.addEventListener('click',e=>{
  if(!$('#b360')||e.target.closest('#b360,#b360f'))return;
- if(e.target.closest('a,button,input,textarea,select,label,summary,[role=button],[onclick]'))return;
+ if(e.target.closest('a,button,input,textarea,select,label,summary,[role=button]:not([data-b360-ok]),[onclick]'))return;
  const mk=e.target.closest('mark.b360-hl,[data-b360p]');
  if(P.pena==='x'){if(mk){tira(mk.dataset.b360h||mk.dataset.b360p);toast('🧽 Destaque apagado')}return}
  if(P.modo==='sel'){return}
@@ -201,16 +207,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('#b360 button');i
  if(b.dataset.p){P.pena=b.dataset.p;pinta();toast(b.dataset.p==='x'?'🧽 Borracha':'🖍️ '+CORES[P.pena]);return}
  switch(b.dataset.a){
   case'volta':if(history.length>1&&document.referrer)history.back();else location.href=new URL('./',location.href).href;break;
-  case'dys':P.dys=!P.dys;pinta();toast(P.dys?'🔤 OpenDyslexic ligada':'🔤 Fonte original');break;
+  case'dys':if(CFG.appPrefs&&APP().dys){toast(APP().dys()||'🔤');break}P.dys=!P.dys;pinta();toast(P.dys?'🔤 OpenDyslexic ligada':'🔤 Fonte original');break;
   case'indice':indice();break;
   case'caderno':caderno();break;
   case'tela':{const d=document,el=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);break}const f=el.requestFullscreen||el.webkitRequestFullscreen;if(f)Promise.resolve(f.call(el)).catch(()=>toast('Tela cheia indisponível aqui'));else toast('📱 No iPhone: Compartilhar → Adicionar à Tela de Início');break}
   case'min':P.min=!P.min;pinta();break;
   case'desfaz':if(!PILHA.length){toast('Nada para desfazer');break}HL=JSON.parse(PILHA.pop());aplicaTodos();salva();toast('↶ Desfeito');break;
   case'busca':abre(cab('🔍 Buscar nesta página')+'<input type="text" inputmode="search" id="b360q" placeholder="Digite uma palavra" autocomplete="off"><div id="b360r"></div>');break;
-  case'menos':P.z=Math.max(.8,Math.round((P.z-.1)*10)/10);pinta();toast('Letra '+Math.round(P.z*100)+'%');break;
-  case'mais':P.z=Math.min(1.8,Math.round((P.z+.1)*10)/10);pinta();toast('Letra '+Math.round(P.z*100)+'%');break;
-  case'tema':P.tema=P.tema==='esc'?'claro':P.tema==='claro'?'':'esc';pinta();toast(P.tema==='esc'?'🌙 Tema escuro':P.tema==='claro'?'☀️ Barra clara':'🎨 Tema original do site');break;
+  case'menos':if(CFG.appPrefs&&APP().menos){toast(APP().menos()||'A−');break}P.z=Math.max(.8,Math.round((P.z-.1)*10)/10);pinta();toast('Letra '+Math.round(P.z*100)+'%');break;
+  case'mais':if(CFG.appPrefs&&APP().mais){toast(APP().mais()||'A+');break}P.z=Math.min(1.8,Math.round((P.z+.1)*10)/10);pinta();toast('Letra '+Math.round(P.z*100)+'%');break;
+  case'tema':if(CFG.appPrefs&&APP().tema){toast(APP().tema()||'🌓');break}P.tema=P.tema==='esc'?'claro':P.tema==='claro'?'':'esc';pinta();toast(P.tema==='esc'?'🌙 Tema escuro':P.tema==='claro'?'☀️ Barra clara':'🎨 Tema original do site');break;
  }});
 addEventListener('scroll',prog,{passive:true});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();$('#b360 [data-a=busca]').click()}});

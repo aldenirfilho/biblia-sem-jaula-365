@@ -1,5 +1,5 @@
 /* Bíblia Sem Jaula 365 — service worker (offline). ALDENIR ROCHA DE OLIVEIRA FILHO · PROJETO 360X */
-const VERSAO = 'bsj365-v9-2026-12-15-barra360';
+const VERSAO = 'bsj365-v10-2026-12-15';
 const BASE = [
   './', 'index.html', 'assets/app.css', 'assets/app.js', 'assets/emblema.svg', 'data/estudo.json', 'manifest.webmanifest',
   'assets/barra-360x/barra-360x.js', 'assets/barra-360x/OpenDyslexic-Regular.woff2', 'assets/barra-360x/OpenDyslexic-Bold.woff2',
